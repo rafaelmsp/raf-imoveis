@@ -31,3 +31,15 @@
 @media(max-width:1150px){.rent-grid,.rent-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.rent-grid,.rent-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.rent-card button{min-height:36px}.rent-summary>.card{min-height:84px}.rent-person b{font-size:15px}.rent-panel{padding:10px}}
 @media(max-width:340px){.rent-grid{grid-template-columns:1fr}}
+
+/* Strong section hierarchy without expanding the compact rent cards. */
+.rent-panel-head h2{font-size:clamp(21px,1.65vw,27px);font-weight:850;letter-spacing:-.65px;line-height:1.2;margin:0 0 6px}
+.rent-panel-head small{font-size:12px}
+.rent-group>h3{display:flex;align-items:center;gap:10px;font-size:clamp(16px,1.4vw,21px);line-height:1.35;letter-spacing:-.3px;font-weight:850;margin:20px 0 10px;padding:9px 12px;border-left:4px solid var(--orange);border-radius:7px;background:linear-gradient(90deg,#e7edf5,transparent);color:var(--navy)}
+.rent-group>h3::after{content:"";height:1px;background:var(--line);flex:1}
+body.dark .rent-group>h3{color:var(--ink);background:linear-gradient(90deg,#263e56,transparent)}
+.rent-card h3{font-size:15px;font-weight:850;line-height:1.25;letter-spacing:-.2px;color:var(--ink)}
+.rent-summary>.card small{font-size:12px;font-weight:750;color:var(--ink)}
+.rent-summary>.card strong{font-weight:850}
+.rent-filters button{font-weight:750}
+@media(max-width:760px){.rent-panel-head h2{font-size:21px}.rent-group>h3{font-size:17px;padding:8px 10px}.rent-card h3{font-size:14px}.rent-summary>.card small{font-size:11px}}
