@@ -1,6 +1,6 @@
 /* RAF Imoveis: progressive, accessible visual layer, no financial mutations. */
 (()=>{const icon=(name,extra='')=>'<span class="ux-icon '+extra+'" aria-hidden="true" style="--icon:url(./assets/icons/'+name+'.svg)"></span>';
-const navMap={inicio:'home',imoveis:'building',alugueis:'key',financeiro:'wallet',rafael:'clipboard',relatorios:'chart'};
+const navMap={inicio:'home',imoveis:'building',alugueis:'key',financeiro:'wallet',rafael:'clipboard',relatorios:'chart',pix:'wallet'};
 const btnMap={theme:'moon',install:'phone',hideBalance:'eye',newUnit:'plus',generate:'refresh',newEntry:'plus',export:'download',print:'print'};
 function decorate(){observer.disconnect();try{
 document.querySelectorAll('#desktop a,#mobile a,.quick a').forEach(a=>{const k=a.hash.slice(1),n=navMap[k];if(!n||a.dataset.ux)return;const title=a.textContent.trim().replace(/^[^\p{L}\p{N}]+/u,'');a.innerHTML=icon(n)+'<span>'+title+'</span>';a.dataset.ux='1';if(a.classList.contains('active'))a.setAttribute('aria-current','page');});

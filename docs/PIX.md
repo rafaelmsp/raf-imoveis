@@ -1,0 +1,2 @@
+# PIX estático
+Gerador BR Code com CRC16 e biblioteca qrcode-generator 1.4.4 MIT. Configuração temporária em memória; QR exibido contém apenas texto de teste. Antes de ativar: backend autenticado, configuração privada por administrador, cobrança autorizada por locação e saldo, identificação por cobrança, confirmação manual por extrato ou API. Não há verificação bancária de titularidade, nem confirmação automática.
