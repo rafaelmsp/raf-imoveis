@@ -43,3 +43,5 @@ body.dark .rent-group>h3{color:var(--ink);background:linear-gradient(90deg,#263e
 .rent-summary>.card strong{font-weight:850}
 .rent-filters button{font-weight:750}
 @media(max-width:760px){.rent-panel-head h2{font-size:21px}.rent-group>h3{font-size:17px;padding:8px 10px}.rent-card h3{font-size:14px}.rent-summary>.card small{font-size:11px}}
+
+.rent-delay{color:#a82c3c!important;font-weight:750}.rent-delay b{color:inherit!important}body.dark .rent-delay{color:#ff8994!important}.rent-summary>.card strong.negative{color:#c94350}body.dark .rent-summary>.card strong.negative{color:#ff8994}
