@@ -1,6 +1,8 @@
 {
   "name": "RAF Imóveis — Portal do Cliente",
   "short_name": "RAF Cliente",
+  "id": "./",
+  "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
