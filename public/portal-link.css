@@ -1,0 +1,1 @@
+.admin-portal-link{display:inline-flex;align-items:center;justify-content:center;background:#091d34;color:#fff;border-radius:10px;padding:10px 13px;font-size:12px;font-weight:700;white-space:nowrap}body.dark .admin-portal-link{background:#264760}@media(max-width:760px){header{flex-wrap:wrap}.admin-portal-link{font-size:11px;padding:8px 10px}}
