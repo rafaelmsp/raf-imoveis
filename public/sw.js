@@ -1,4 +1,4 @@
-const CACHE='raf-imoveis-shell-v14';
+const CACHE='raf-imoveis-shell-v15';
 const SHELL=['./','./index.html','./app.css','./app.js','./premium.js','./premium.css','./charts.css','./charts.js','./rafael-form.js','./rafael-form.css','./rafael-transactions.js','./rafael-transactions.css','./properties.js','./properties.css','./manifest.webmanifest'];
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));await self.skipWaiting()})())});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('raf-imoveis-shell-')&&key!==CACHE)await caches.delete(key);await self.clients.claim()})())});
