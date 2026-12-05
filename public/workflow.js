@@ -60,9 +60,33 @@ function receipts(){
  const b=btn('Emitir recibo',()=>printableReceipt(e),'raf37-receipt-btn');card.querySelector('.rent-actions')?.append(b);
  }
 }
+
+function openPreview(u){
+ const d=node('dialog','raf37-dialog');d.style.width='min(94vw,680px)';
+ const header=node('div','raf37-actions');header.append(btn('Fechar',()=>d.close()));d.append(node('small','raf37-eyebrow','PRÉVIA ADMINISTRATIVA · NÃO COMPARTILHAR'),node('h2','',u.unit),node('p','muted','Visão local dos dados cadastrados. Não é um portal autenticado nem um link para o inquilino.'),node('h3','',u.tenant.name||'Inquilino não identificado'));
+ if(u.occupied!==true){d.append(node('p','muted','Este imóvel não está marcado como locado.'))}
+ const list=entries.filter(e=>isRentalEntry(e)&&e.unitId===u.id).sort((a,b)=>b.month.localeCompare(a.month));
+ const active=list.filter(e=>e.tenantName&&u.tenant.name&&normalize(e.tenantName)===normalize(u.tenant.name));
+ const summary=node('section','card');summary.append(node('small','','Aluguel mensal cadastrado'),node('strong','',u.rent>0?fmt(u.rent):'Não definido'),node('p','muted',u.due?'Vencimento habitual: dia '+u.due:'Vencimento não definido'));d.append(summary,node('h3','','Histórico de cobranças'));
+ if(!active.length)d.append(node('p','muted','Nenhuma cobrança identificada com o nome do inquilino atual.'));
+ if(active.length!==list.length)d.append(node('p','muted','Cobranças antigas sem identificação correspondente foram omitidas. Confira o cadastro e o histórico antes de emitir documentos.'));
+ for(const e of active){
+ const row=node('section','card');row.style.marginBottom='10px';const line=node('div','row');const info=node('div');info.append(node('b','',e.month.split('-').reverse().join('/')),node('small','',`Vencimento: ${date(e.due)}`));const right=node('div','right');right.append(node('b','',fmt(e.amount)),node('small','',status(e)));line.append(info,right);row.append(line,node('p','','Recebido: '+fmt(e.paid)+' · Em aberto: '+fmt(e.amount-e.paid)));
+ for(const p of e.payments||[])if(validDate(p.date)&&Number.isSafeInteger(p.amount))row.append(node('small','',`Pagamento: ${date(p.date)} · ${fmt(p.amount)}`),node('br'));
+ const actions=node('div','raf37-actions');if(e.paid===e.amount)actions.append(btn('Emitir recibo',()=>{d.close();printableReceipt(e)}));else actions.append(btn('Gerar Pix',()=>{d.close();focusRent(e.id)},'ux-primary'),btn('Registrar pagamento',()=>{d.close();payDialog(e)}));row.append(actions);d.append(row)
+ }
+ d.append(header);d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+}
+function previews(){
+ for(const card of root.querySelectorAll('.property-unit')){
+ const u=units.find(x=>x.id===card.dataset.unitId);if(!u||card.querySelector('.raf37-preview'))continue;
+ card.append(btn('Prévia do portal',()=>openPreview(u),'raf37-preview'));
+ }
+}
+
 function enhance(){
  observer.disconnect();
- try{const route=location.hash.slice(1)||'inicio';if(route!==lastRoute){query='';lastRoute=route}if(route==='inicio')dashboard();if(route==='imoveis'||route==='alugueis')searchCards(route);if(route==='alugueis')receipts();}
+ try{const route=location.hash.slice(1)||'inicio';if(route!==lastRoute){query='';lastRoute=route}if(route==='inicio')dashboard();if(route==='imoveis'||route==='alugueis')searchCards(route);if(route==='alugueis')receipts();if(route==='imoveis')previews();}
  finally{observer.observe(root,{childList:true,subtree:true})}
 }
 const observer=new MutationObserver(enhance);
