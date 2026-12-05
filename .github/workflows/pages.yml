@@ -27,6 +27,8 @@ jobs:
           python -m json.tool public/manifest.webmanifest > /dev/null
           test -s public/assets/icon-192.png
           test -s public/assets/icon-512.png
+      - name: Testar backup e restauração
+        run: node --test tests/backup.test.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
