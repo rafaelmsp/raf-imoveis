@@ -1,0 +1,16 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const {webcrypto}=require('node:crypto');
+const data=new Map();
+const ctx=vm.createContext({crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,Date,atob,btoa,structuredClone,Blob,console,document:{getElementById:()=>({})},window:{addEventListener(){}},localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}});
+for(const path of ['public/rent-storage.js','public/pix-core.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx);
+vm.runInContext("const validAttachment=r=>!!r&&typeof r.id==='string'&&typeof r.name==='string'&&typeof r.type==='string'&&Number.isSafeInteger(r.size);const initialProperties=()=>[{id:'test'}];const PIX_STORAGE='pix';",ctx);
+const src=fs.readFileSync('public/backup.js','utf8').replace(/const observer=new MutationObserver\(enhance\);observer.observe\(root,\{childList:true,subtree:true\}\);enhance\(\);/,'globalThis.backupTest={encrypt,decrypt,prepare,restore,validate};');
+vm.runInContext(src,ctx);
+const api=ctx.backupTest;
+const ledger={version:2,units:[{id:'test',occupied:true,rent:10000,due:10,tenant:{name:'Teste'},lease:{},contract:null}],entries:[{id:'rent-2026-12-test',unitId:'test',kind:'income',category:'rent',description:'Aluguel',amount:10000,paid:5000,month:'2026-12',due:'2026-12-10',payments:[{amount:5000,date:'2026-12-05'}]}]};
+test('backup protegido: round-trip e senha incorreta',async()=>{const payload={format:'raf-imoveis-full',version:1,ledger,pix:null,files:[]};const encrypted=await api.encrypt(payload,'senha-segura-teste');assert.equal(JSON.stringify(await api.decrypt(encrypted,'senha-segura-teste')),JSON.stringify(payload));await assert.rejects(api.decrypt(encrypted,'senha-errada'));});
+test('rejeita duplicidades e valor de pagamento inválido',()=>{const dup=structuredClone(ledger);dup.entries.push(dup.entries[0]);assert.throws(()=>api.validate(dup));const bad=structuredClone(ledger);bad.entries[0].payments[0].amount=6000;assert.throws(()=>api.validate(bad));});
+test('restauração antiga preserva pix e recusa conflito',async()=>{data.clear();data.set('pix','original');const p=await api.prepare(ledger,'');await api.restore(p,null,'original');assert.equal(data.get('pix'),'original');assert.equal(JSON.parse(data.get('raf-imoveis:rent-state:v1')).entries[0].paid,5000);await assert.rejects(api.restore(p,null,'original'));});
