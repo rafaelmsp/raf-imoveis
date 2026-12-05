@@ -1,0 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const {webcrypto}=require('node:crypto');
+const ctx=vm.createContext({crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,Date,atob,btoa});
+vm.runInContext(fs.readFileSync('public/tenant-packet.js','utf8'),ctx);
+const api=ctx.RafTenantPacket;
+const p={version:1,name:'Inquilino de teste',unit:'AP teste',createdOn:'2026-12-05',bills:[{id:'test',month:'2026-12',due:'2026-12-10',amount:10000,paid:0,payments:[]}]};
+test('arquivo individual criptografado e senha incorreta',async()=>{const w=await api.seal(p,'senha-teste-forte');assert.equal(JSON.stringify(await api.open(w,'senha-teste-forte')),JSON.stringify(p));await assert.rejects(api.open(w,'senha-incorreta'));});
+test('bloqueia recibo sem quitação e pagamento inconsistente',()=>{const x=structuredClone(p);x.bills[0].issuer='Teste';assert.throws(()=>api.validate(x));delete x.bills[0].issuer;x.bills[0].paid=10001;assert.throws(()=>api.validate(x));});
