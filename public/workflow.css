@@ -12,3 +12,6 @@
 
 /* v45 — redução adicional de 1 px */
 #desktop a{font-size:15px}#desktop a .ux-icon{width:24px;height:24px}.quick a{font-size:13px}.quick a>.ux-icon{width:34px;height:34px}@media(max-width:760px){#mobile a{font-size:11px}#mobile a .ux-icon{width:27px;height:27px}.quick a{font-size:11px}.quick a>.ux-icon{width:34px;height:34px}}
+
+/* v46 — Rafael em destaque na administração */
+#desktop a[href="#rafael"]:not(.active){background:#ff982b22;color:#ffbd81}#mobile a[href="#rafael"]:not(.active){color:#995013;background:#ff982b14}body.dark #mobile a[href="#rafael"]:not(.active){color:#ffbd81}.raf37-actions .raf46-rafael{background:#f59a3a;color:#142337;font-weight:800;border-color:transparent}.quick a[href="#rafael"]{border-color:#f59a3a}.quick a[href="#rafael"]>.ux-icon{color:#e28a2e}
