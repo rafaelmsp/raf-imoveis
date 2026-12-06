@@ -11,25 +11,25 @@ const btn=(txt,fn,cls='')=>{const b=node('button',cls,txt);b.type='button';b.add
 const go=(route)=>{if(location.hash==='#'+route)render();else location.hash=route};
 function openRents(f='all'){rentFilter=f;go('alugueis')}
 function focusRent(id){const e=entries.find(x=>x.id===id);if(!e)return;month=e.month;pixSelectedId=e.id;go('pix')}
-function printableReceipt(e){
- try{
- assertLedgerCurrent();
- if(!isRentalEntry(e)||e.paid!==e.amount)throw Error('Recibo disponível apenas para cobrança de aluguel quitada.');
- const p=Array.isArray(e.payments)?e.payments:[];
- if(!p.length||p.some(x=>!validDate(x.date)||x.date>today()||!Number.isSafeInteger(x.amount)||x.amount<=0)||p.reduce((s,x)=>s+x.amount,0)!==e.paid)throw Error('As datas ou valores das baixas não estão completos. Não é possível emitir quitação automática para este registro.');
- if(!String(e.tenantName||'').trim())throw Error('A cobrança não possui identificação histórica do inquilino. Não emita recibo até conferir o registro.');
- const d=node('dialog','raf37-dialog');const form=node('form');d.append(form);
- form.append(node('h2','','Recibo de aluguel'),node('p','muted','Confira os recebimentos efetivos e identifique quem dará a quitação.'));
- const l=node('label','','Nome do responsável pela quitação');const issuer=node('input');issuer.required=true;issuer.maxLength=180;l.append(issuer);form.append(l);
- const check=node('label','raf37-check');const cb=node('input');cb.type='checkbox';cb.required=true;check.append(cb,document.createTextNode(' Confirmo o recebimento integral e tenho autorização para emitir este recibo.'));form.append(check);
- const footer=node('div','raf37-actions');const submit=node('button','ux-primary','Visualizar recibo');submit.type='submit';footer.append(submit,btn('Cancelar',()=>d.close()));form.append(footer);
- d.onclose=()=>d.remove();document.body.append(d);d.showModal();
- form.onsubmit=ev=>{ev.preventDefault();try{assertLedgerCurrent();const signer=issuer.value.trim();if(!signer)throw Error('Informe o responsável.');d.close();const receipt=node('dialog','raf37-dialog raf37-receipt');const sheet=node('section','raf37-paper');
- sheet.append(node('small','','RAF IMÓVEIS · QUITAÇÃO DE ALUGUEL'),node('h2','','Recibo de aluguel'),node('h3','',fmt(e.paid)),node('p','',`Recebi de ${e.tenantName}, referente ao imóvel ${units.find(u=>u.id===e.unitId)?.unit||e.description}, a quantia de ${fmt(e.paid)}, correspondente à cobrança de aluguel da competência ${e.month.split('-').reverse().join('/')}, dando quitação exclusivamente a esta cobrança.`));
- const list=node('ul');for(const x of [...p].sort((a,b)=>a.date.localeCompare(b.date)))list.append(node('li','',`${date(x.date)} — ${fmt(x.amount)}`));sheet.append(list,node('p','',`Emitido em ${date(today())}.`),node('p','',`Responsável: ${signer}`),node('p','raf37-sign','__________________________________'),node('small','','Assinatura do responsável · Identificador: '+e.id));
+function displayReceipt(r){
+ const receipt=node('dialog','raf37-dialog raf37-receipt'),sheet=node('section','raf37-paper');
+ sheet.append(node('small','','RAF IMÓVEIS · QUITAÇÃO DE ALUGUEL'),node('h2','','Recibo de aluguel'),node('h3','',fmt(r.amount)),node('p','',`Recebi de ${r.tenant}, referente ao imóvel ${r.unit}, a quantia de ${fmt(r.amount)}, correspondente à cobrança de aluguel da competência ${r.month.split('-').reverse().join('/')}, dando quitação exclusivamente a esta cobrança.`));
+ const list=node('ul');for(const x of r.payments)list.append(node('li','',`${date(x.date)} — ${fmt(x.amount)}`));sheet.append(list,node('p','',`Emitido em ${date(r.issuedOn)}.`),node('p','',`Responsável: ${r.issuer}`),node('p','raf37-sign','__________________________________'),node('small','','Assinatura do responsável · Recibo '+r.id));
  const actions=node('div','raf37-actions');actions.append(btn('Imprimir / salvar PDF',()=>{document.body.classList.add('raf37-print');try{window.print()}finally{document.body.classList.remove('raf37-print')}},'ux-primary'),btn('Fechar',()=>receipt.close()));
  receipt.append(sheet,actions);receipt.onclose=()=>receipt.remove();document.body.append(receipt);receipt.showModal();
- }catch(err){alert(err.message)}};
+}
+function printableReceipt(e){
+ try{
+ assertLedgerCurrent();const u=units.find(x=>x.id===e.unitId);
+ const saved=RafLease.verify(e,u);if(saved){displayReceipt(saved);return}
+ RafLease.receiptData(e,u,today());
+ const d=node('dialog','raf37-dialog'),form=node('form');d.append(form);
+ form.append(node('h2','','Emitir recibo de aluguel'),node('p','muted','O recibo será registrado na cobrança e poderá ser consultado novamente. Confira os pagamentos e identifique o responsável.'));
+ const l=node('label','','Responsável pela quitação'),issuer=node('input');issuer.required=true;issuer.maxLength=180;l.append(issuer);form.append(l);
+ const check=node('label','raf37-check'),cb=node('input');cb.type='checkbox';cb.required=true;check.append(cb,document.createTextNode(' Confirmo o recebimento integral e tenho autorização para emitir a quitação.'));form.append(check);
+ const actions=node('div','raf37-actions'),submit=node('button','ux-primary','Emitir e salvar');submit.type='submit';actions.append(submit,btn('Cancelar',()=>d.close()));form.append(actions);
+ d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+ form.onsubmit=ev=>{ev.preventDefault();try{assertLedgerCurrent();const r=RafLease.issue(e,u,issuer.value,today(),crypto.randomUUID());e.rentReceipt=r;try{persistRentState()}catch(err){delete e.rentReceipt;throw err}d.close();render();displayReceipt(r)}catch(err){alert(err.message)}};
  }catch(err){alert(err.message)}
 }
 function dashboard(){
@@ -57,7 +57,7 @@ function receipts(){
  for(const card of root.querySelectorAll('[data-rent-unit]')){
  const u=units.find(x=>x.id===card.dataset.rentUnit),e=u&&rentEntry(u);
  if(!e||e.paid!==e.amount||card.querySelector('.raf37-receipt-btn'))continue;
- const b=btn('Emitir recibo',()=>printableReceipt(e),'raf37-receipt-btn');card.querySelector('.rent-actions')?.append(b);
+ const b=btn(e.rentReceipt?'Ver recibo':'Emitir recibo',()=>printableReceipt(e),'raf37-receipt-btn');card.querySelector('.rent-actions')?.append(b);
  }
 }
 
@@ -73,7 +73,7 @@ function openPreview(u){
  for(const e of active){
  const row=node('section','card');row.style.marginBottom='10px';const line=node('div','row');const info=node('div');info.append(node('b','',e.month.split('-').reverse().join('/')),node('small','',`Vencimento: ${date(e.due)}`));const right=node('div','right');right.append(node('b','',fmt(e.amount)),node('small','',status(e)));line.append(info,right);row.append(line,node('p','','Recebido: '+fmt(e.paid)+' · Em aberto: '+fmt(e.amount-e.paid)));
  for(const p of e.payments||[])if(validDate(p.date)&&Number.isSafeInteger(p.amount))row.append(node('small','',`Pagamento: ${date(p.date)} · ${fmt(p.amount)}`),node('br'));
- const actions=node('div','raf37-actions');if(e.paid===e.amount)actions.append(btn('Emitir recibo',()=>{d.close();printableReceipt(e)}));else actions.append(btn('Gerar Pix',()=>{d.close();focusRent(e.id)},'ux-primary'),btn('Registrar pagamento',()=>{d.close();payDialog(e)}));row.append(actions);d.append(row)
+ const actions=node('div','raf37-actions');if(e.paid===e.amount)actions.append(btn(e.rentReceipt?'Ver recibo':'Emitir recibo',()=>{d.close();printableReceipt(e)}));else actions.append(btn('Gerar Pix',()=>{d.close();focusRent(e.id)},'ux-primary'),btn('Registrar pagamento',()=>{d.close();payDialog(e)}));row.append(actions);d.append(row)
  }
  d.append(header);d.onclose=()=>d.remove();document.body.append(d);d.showModal();
 }
