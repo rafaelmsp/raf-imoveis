@@ -8,6 +8,8 @@ const auth=fs.readFileSync('supabase/auth-setup.sql.example','utf8');
 const backup=fs.readFileSync('public/backup.js','utf8');
 const voidSql=fs.readFileSync('supabase/void-payment.sql','utf8');
 const reviewSql=fs.readFileSync('supabase/review-payment-submission.sql','utf8');
+const fixture=fs.readFileSync('supabase/acceptance-fixture.sql.example','utf8');
+const acceptanceCheck=fs.readFileSync('supabase/acceptance-check.sql.example','utf8');
 
 test('bridge online mantém dados remotos em memória e não contém segredo de servidor',()=>{
   assert.match(online,/__rafOnlineMode/);
@@ -47,6 +49,14 @@ test('estorno online preserva o histórico e exige motivo',()=>{
   assert.match(voidSql,/voided_at/);
   assert.match(voidSql,/revoke all on function public\.void_raf_payment/);
   assert.match(reviewSql,/submission-' \|\| v_submission\.id/);
+});
+
+test('fixture de aceite é repetível e não usa Pix real',()=>{
+  assert.match(fixture,/on conflict \(id\)/);
+  assert.match(fixture,/mode, key_type, pix_key/);
+  assert.match(fixture,/fixture-pix@example\.invalid/);
+  assert.match(acceptanceCheck,/masked_key/);
+  assert.match(acceptanceCheck,/voided_at is null/);
 });
 
 test('roteiro Auth exige substituir placeholders antes da execução',()=>{
