@@ -10,7 +10,7 @@
  function link(txt,url,cls){const a=el('a',cls,txt);a.href=url;return a}
  const header=document.querySelector('header');
  const access=link('Minha conta','?area=acesso','raf42-account');header.insertBefore(access,document.getElementById('theme'));if(!publicArea&&mode!=='consulta'){const view=link('Consulta fácil','?area=consulta','raf42-account raf48-entry');header.insertBefore(view,access);access.hidden=true;}
- if(mode==='consulta'){try{for(const path of ['./attachments.js?v=36','./rent-storage.js?v=36','./properties.js?v=36','./consulta.js?v=49'])await add(path)}catch(err){root.textContent='Não foi possível abrir a consulta. '+err.message}return}
+ if(mode==='consulta'){try{for(const path of ['./attachments.js?v=36','./rent-storage.js?v=36','./properties.js?v=36','./consulta.js?v=50'])await add(path)}catch(err){root.textContent='Não foi possível abrir a consulta. '+err.message}return}
  if(publicArea){
   document.body.classList.add('raf42-public');
   document.querySelector('aside').hidden=true;document.querySelector('#mobile').hidden=true;
