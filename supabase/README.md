@@ -25,7 +25,7 @@ As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` j
 
 ## Importação V36
 
-A importação lê somente o navegador da instalação antiga: localStorage, IndexedDB e Pix. Exibe prévia, conta anexos faltantes e usa fingerprint em `raf_import_runs` para uma segunda execução não duplicar registros. O bucket de anexos é privado e os links do portal são assinados por tempo limitado.
+A importação lê somente o navegador da instalação antiga: localStorage, IndexedDB e Pix. Exibe prévia, conta anexos faltantes e usa fingerprint em `raf_import_runs` para uma segunda execução não duplicar registros. O bucket de anexos é privado e os links do portal são assinados por tempo limitado. O painel administrativo também lista os documentos e abre somente links assinados.
 
 ## Validação e publicação
 
