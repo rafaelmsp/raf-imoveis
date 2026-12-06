@@ -9,7 +9,8 @@ Projeto Supabase: `aixydlwwmmcsvfiuqfvs` · região `sa-east-1` · PostgreSQL 17
 | 20261206061008 | `raf_imoveis_online_foundation` |
 | 20261206061103 | `allow_general_ledger_entries` |
 | 20261206061114 | `allow_general_ledger_entries` |
-| 20261206072329 | `review_raf_payment_submission` |\n| 20261206083227 | `void_raf_payment` |
+| 20261206072329 | `review_raf_payment_submission` |
+| 20261206083227 | `void_raf_payment` |
 
 ## Dados públicos protegidos por RLS
 
@@ -18,7 +19,8 @@ Projeto Supabase: `aixydlwwmmcsvfiuqfvs` · região `sa-east-1` · PostgreSQL 17
 - `raf_properties`: unidade, ocupação, aluguel e contrato resumido.
 - `raf_contracts`: histórico/contrato, usuário do inquilino e vigência.
 - `raf_charges`: aluguel, receitas e despesas; competência é sempre o primeiro dia do mês.
-- `raf_payments`: baixas parciais, `paid_on`, autor da criação, confirmação e estorno.\n- `public.void_raf_payment`: estorno transacional com motivo e auditoria, sem apagar a baixa.
+- `raf_payments`: baixas parciais, `paid_on`, autor da criação, confirmação e estorno.
+- `public.void_raf_payment`: estorno transacional com motivo e auditoria, sem apagar a baixa.
 - `raf_payment_submissions`: aviso/comprovante enviado pelo inquilino, separado da baixa confirmada.
 - `raf_attachments`: metadados dos documentos no bucket privado.
 - `raf_pix_config`: chave Pix compartilhada do workspace.
