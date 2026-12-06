@@ -9,3 +9,6 @@
 
 /* v44 — ajuste fino de 1 px na navegação */
 #desktop a{font-size:16px}#desktop a .ux-icon{width:25px;height:25px}.quick a{font-size:14px}.quick a>.ux-icon{width:35px;height:35px}@media(max-width:760px){#mobile a{font-size:12px}#mobile a .ux-icon{width:28px;height:28px}.quick a{font-size:12px}.quick a>.ux-icon{width:35px;height:35px}}
+
+/* v45 — redução adicional de 1 px */
+#desktop a{font-size:15px}#desktop a .ux-icon{width:24px;height:24px}.quick a{font-size:13px}.quick a>.ux-icon{width:34px;height:34px}@media(max-width:760px){#mobile a{font-size:11px}#mobile a .ux-icon{width:27px;height:27px}.quick a{font-size:11px}.quick a>.ux-icon{width:34px;height:34px}}
