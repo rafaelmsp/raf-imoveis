@@ -43,7 +43,7 @@ test('estorno online preserva o histórico e exige motivo',()=>{
   assert.match(voidSql,/payment\.voided/);
   assert.match(voidSql,/voided_at/);
   assert.match(voidSql,/revoke all on function public\.void_raf_payment/);
-  assert.match(reviewSql,/submission-' \\|\\| v_submission\.id/);
+  assert.match(reviewSql,/submission-' \|\| v_submission\.id/);
 });
 
 test('roteiro Auth exige substituir placeholders antes da execução',()=>{
