@@ -21,7 +21,7 @@ A branch `feat/online-supabase` é a cópia de validação. `main` permanece a p
 
 O roteiro SQL com placeholders, sem senhas, está em [`auth-setup.sql.example`](./auth-setup.sql.example). Substitua os UUIDs pelos valores exibidos em Auth antes de executar e nunca use o UUID zero. O fixture repetível de aceite está em [`acceptance-fixture.sql.example`](./acceptance-fixture.sql.example); ele cria dois imóveis, dois contratos e duas cobranças fictícias sem baixas.
 
-As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` já foram aplicadas no projeto. O schema inclui imóveis, contratos, cobranças, pagamentos com `paid_on` separado de autoria/confirmação, comprovantes, anexos, Pix, auditoria e controle de importação. A função `public.review_raf_payment_submission` revisa comprovantes em uma transação: bloqueia a cobrança, impede ultrapassar o saldo, registra a data efetiva separadamente e só então cria a baixa.
+As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` já foram aplicadas no projeto. O schema inclui imóveis, contratos, cobranças, pagamentos com `paid_on` separado de autoria/confirmação, comprovantes, anexos, Pix, auditoria e controle de importação. A função `public.review_raf_payment_submission` revisa comprovantes em uma transação: bloqueia a cobrança, impede ultrapassar o saldo, registra a data efetiva separadamente e só então cria a baixa. A função `public.void_raf_payment` estorna uma baixa com motivo obrigatório, mantém o registro para auditoria e recalcula o saldo.
 
 ## Importação V36
 
@@ -31,7 +31,7 @@ A importação lê somente o navegador da instalação antiga: localStorage, Ind
 
 O workflow `.github/workflows/validate.yml` verifica JavaScript, manifestos e testes em cada branch. O workflow `.github/workflows/pages.yml` só publica quando houver push em `main`. Antes de publicar:
 
-- testar dois administradores e dois inquilinos fictícios em dispositivos diferentes;
+- testar dois administradores e dois inquilinos fictícios em dispositivos diferentes;\n- testar baixa parcial, quitação e estorno com motivo, mantendo a baixa estornada no histórico;
 - conferir isolamento entre contratos, baixa parcial, quitação, documentos e restauração;
 - comparar contagens e totais da prévia com a V36;
 - só então abrir o pull request e publicar em `main`.
