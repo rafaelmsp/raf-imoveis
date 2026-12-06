@@ -69,6 +69,16 @@ on conflict (id) do update set
   category = excluded.category, competence = excluded.competence, due_date = excluded.due_date,
   description = excluded.description, amount_cents = excluded.amount_cents, cancelled_at = null;
 
+-- Pix somente de demonstração para testar QR/Copia e Cola; não é uma chave real.
+insert into public.raf_pix_config
+  (workspace_id, mode, key_type, pix_key, beneficiary_name, city)
+values
+  ('00000000-0000-0000-0000-000000000001'::uuid, 'demo', 'email',
+   'fixture-pix@example.invalid', 'RAF Fixture', 'SAO PAULO')
+on conflict (workspace_id) do update set
+  mode = excluded.mode, key_type = excluded.key_type, pix_key = excluded.pix_key,
+  beneficiary_name = excluded.beneficiary_name, city = excluded.city;
+
 commit;
 
 -- Conferência: deve retornar 2 imóveis, 2 contratos e 2 cobranças fixture.
