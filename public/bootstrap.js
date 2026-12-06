@@ -13,8 +13,8 @@
  if(publicArea){
   document.body.classList.add('raf42-public');
   document.querySelector('aside').hidden=true;document.querySelector('#mobile').hidden=true;
-  document.querySelector('.notice').hidden=true;document.querySelector('.install-links').hidden=true;
-  document.querySelector('#install').hidden=true;access.hidden=true;
+  document.querySelector('.notice').hidden=true;document.querySelector('.footer-install').hidden=true;
+  document.querySelector('#install')?.setAttribute('hidden','');access.hidden=true;
   document.querySelector('#pageTitle').textContent='Acesso ao RAF Imóveis';
   const theme=document.getElementById('theme');theme.onclick=()=>{document.body.classList.toggle('dark')};
   for(const a of document.querySelectorAll('.brand'))a.href='?area=acesso';
@@ -27,7 +27,7 @@
    card.append(el('p','muted','Quando o acesso estiver habilitado, você poderá consultar seu aluguel e pagar diretamente pelo Pix, sem arquivos ou instalações adicionais.'));
    const features=el('div','raf42-options');for(const name of ['Meu aluguel','Pagamento Pix','Histórico e vencimentos','Meus recibos'])features.append(el('div','raf42-option',name));card.append(features,p,link('Voltar ao acesso','?area=acesso','raf42-account'));
   }
-  root.replaceChildren(h,card);document.querySelector('footer').textContent='RAF Imóveis · Uma aplicação, acessos individuais';
+  root.replaceChildren(h,card);document.querySelector('.footer-caption').textContent='RAF Imóveis · Uma aplicação, acessos individuais';
   if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
   return;
  }
