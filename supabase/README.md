@@ -19,7 +19,7 @@ A branch `feat/online-supabase` é a cópia de validação. `main` permanece a p
 3. Criar cada inquilino em Auth e inserir uma linha `role = 'tenant'` com o `contract_id` correspondente. O usuário não recebe acesso a outro contrato.
 4. Os convites e senhas devem ser feitos pelo painel do Supabase; não coloque credenciais no GitHub ou no chat.
 
-As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` já foram aplicadas no projeto. O schema inclui imóveis, contratos, cobranças, pagamentos com `paid_on` separado de autoria/confirmação, comprovantes, anexos, Pix, auditoria e controle de importação.
+As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` já foram aplicadas no projeto. O schema inclui imóveis, contratos, cobranças, pagamentos com `paid_on` separado de autoria/confirmação, comprovantes, anexos, Pix, auditoria e controle de importação. A função `public.review_raf_payment_submission` revisa comprovantes em uma transação: bloqueia a cobrança, impede ultrapassar o saldo, registra a data efetiva separadamente e só então cria a baixa.
 
 ## Importação V36
 
