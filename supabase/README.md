@@ -36,4 +36,4 @@ O workflow `.github/workflows/validate.yml` verifica JavaScript, manifestos e te
 - comparar contagens e totais da prévia com a V36;
 - só então abrir o pull request e publicar em `main`.
 
-O schema aplicado e os grants estão resumidos em [`SCHEMA.md`](./SCHEMA.md). O plano Free não inclui backup automático. Use o backup protegido do aplicativo e guarde uma cópia do JSON e anexos fora do diretório público.
+O schema aplicado e os grants estão resumidos em [`SCHEMA.md`](./SCHEMA.md). O plano Free não inclui backup automático. O backup online protegido inclui JSON, Pix e anexos privados; a restauração online exige administrador autenticado e ambiente sem dados para evitar sobrescrita. Guarde uma cópia do arquivo fora do diretório público.
