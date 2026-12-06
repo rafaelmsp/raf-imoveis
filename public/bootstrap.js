@@ -33,6 +33,6 @@
  }
  try{
   root.textContent='Carregando RAF Imóveis…';
-  for(const path of ['./attachments.js?v=36','./rent-storage.js?v=36','./properties.js?v=36','./rents.js?v=35','./vendor/qrcode-generator-1.4.4.js','./pix-core.js?v=25','./pix-settings.js?v=33','./lease-domain.js?v=42','./app.js?v=42','./premium.js?v=36','./charts.js?v=36','./rafael-form.js?v=36','./rafael-transactions.js?v=36','./workflow.js?v=42','./backup.js?v=39'])await add(path);
+  for(const path of ['./attachments.js?v=36','./rent-storage.js?v=36','./properties.js?v=36','./rents.js?v=35','./vendor/qrcode-generator-1.4.4.js','./pix-core.js?v=25','./pix-settings.js?v=33','./lease-domain.js?v=42','./app.js?v=46','./premium.js?v=36','./charts.js?v=36','./rafael-form.js?v=36','./rafael-transactions.js?v=36','./workflow.js?v=46','./backup.js?v=39'])await add(path);
  }catch(err){root.replaceChildren(el('p','notice',err.message+' Recarregue o aplicativo. Os dados locais não foram apagados.'))}
 })();
