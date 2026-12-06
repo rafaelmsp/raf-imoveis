@@ -3,6 +3,9 @@
 'use strict';
 const root=document.getElementById('screen');
 const MAX=100*1024*1024, MIME=['application/pdf','image/jpeg','image/png','image/webp'];
+const onlineBackup=()=>globalThis.__rafOnlineMode===true;
+const backupLedgerRaw=()=>onlineBackup()?(globalThis.__rafOnlineLedgerRaw||null):localStorage.getItem(RENT_STORAGE);
+const backupPixRaw=()=>onlineBackup()?(globalThis.__rafOnlinePix?JSON.stringify(globalThis.__rafOnlinePix):null):localStorage.getItem(PIX_STORAGE);
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -24,14 +27,10 @@ function validate(s){
 }
 function pixValue(p){if(p===null)return null;assert(obj(p)&&['real','demo'].includes(p.mode),'Configuração PIX inválida.');return {...RafPix.config(p),mode:p.mode}}
 function download(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-async function snapshot(){
- assertLedgerCurrent();const baseline=rentalBaseline,pixRaw=localStorage.getItem(PIX_STORAGE),ledger=validate(JSON.parse(JSON.stringify(ledgerSnapshot()))),files=[];
- for(const r of new Map(refs(ledger).map(r=>[r.id,r])).values()){const blob=await getAttachment(r);assert(blob.size===r.size&&blob.type===r.type,'Documento ausente ou incompatível: '+r.name);files.push({ref:r,data:b64(new Uint8Array(await blob.arrayBuffer()))})}
- assert(localStorage.getItem(RENT_STORAGE)===baseline&&localStorage.getItem(PIX_STORAGE)===pixRaw,'Dados alterados em outra aba. Recarregue e tente novamente.');
- return {format:'raf-imoveis-full',version:1,createdAt:new Date().toISOString(),ledger,pix:pixRaw?pixValue(JSON.parse(pixRaw)):null,files};
-}
+async function snapshot(){assertLedgerCurrent();const baseline=rentalBaseline,pixRaw=backupPixRaw(),ledgerRaw=backupLedgerRaw(),ledger=validate(JSON.parse(JSON.stringify(ledgerSnapshot()))),files=[];for(const r of new Map(refs(ledger).map(r=>[r.id,r])).values()){const blob=await getAttachment(r);assert(blob.size===r.size&&blob.type===r.type,'Documento ausente ou incompatível: '+r.name);files.push({ref:r,data:b64(new Uint8Array(await blob.arrayBuffer()))})}assert(backupLedgerRaw()===baseline&&backupPixRaw()===pixRaw,'Dados alterados nesta aba. Recarregue e tente novamente.');return {format:'raf-imoveis-full',version:1,createdAt:new Date().toISOString(),ledger,pix:pixRaw?pixValue(JSON.parse(pixRaw)):null,files}}
 async function prepare(w,password){
  if(w.format==='raf-imoveis-encrypted')w=await decrypt(w,password);
+ if(w.format==='raf-imoveis-online'){assert(onlineBackup()&&globalThis.RAFOnline?.prepareRemoteBackup,'Backup online só pode ser restaurado na área autenticada.');return {remote:RAFOnline.prepareRemoteBackup(w)}}
  const full=w.format==='raf-imoveis-full';
  assert(full?w.version===1:[1,2].includes(w.version),'Versão de backup não suportada.');
  const ledger=validate(full?w.ledger:w),pix=full?pixValue(w.pix):undefined,files=new Map();
@@ -40,7 +39,7 @@ async function prepare(w,password){
  return {ledger,pix,files,full};
 }
 async function restore(p,expectedLedger,expectedPix){
- const oldLedger=localStorage.getItem(RENT_STORAGE),oldPix=localStorage.getItem(PIX_STORAGE);
+ const oldLedger=backupLedgerRaw(),oldPix=backupPixRaw();
  assert(oldLedger===expectedLedger&&oldPix===expectedPix,'Os dados locais mudaram. Reabra a restauração.');
  const ledger=structuredClone(p.ledger),map=new Map();
  // Use fresh attachment IDs so existing local files are never overwritten.
@@ -55,7 +54,7 @@ async function restore(p,expectedLedger,expectedPix){
 function n(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function button(text,fn,cls){const b=n('button',text,cls);b.type='button';b.onclick=fn;return b}
 function dialog(mode){
- const d=n('dialog',null,'raf37-dialog');const f=n('form');d.append(f);f.append(n('h2',mode==='export'?'Backup completo protegido':'Restaurar backup'),n('p',mode==='export'?'Inclui imóveis, inquilinos, pagamentos, documentos e Pix. Protegido por senha; guarde a senha em local seguro.':'Confira o conteúdo antes de substituir os dados deste dispositivo. Não sincroniza automaticamente com outros aparelhos.','muted'));
+ const d=n('dialog',null,'raf37-dialog');const f=n('form');d.append(f);f.append(n('h2',mode==='export'?'Backup completo protegido':'Restaurar backup'),n('p',mode==='export'?(onlineBackup()?'Inclui dados, Pix e anexos privados baixados do servidor. Protegido por senha.':'Inclui imóveis, inquilinos, pagamentos, documentos e Pix. Protegido por senha; guarde a senha em local seguro.'):'Confira o conteúdo antes de substituir os dados deste dispositivo. Não sincroniza automaticamente com outros aparelhos.','muted'));
  const label=n('label','Senha do backup'),pass=n('input');pass.type='password';pass.autocomplete='new-password';label.append(pass);
  const info=n('p',null,'muted');info.setAttribute('role','status');const actions=n('div',null,'raf37-actions'),run=n('button',mode==='export'?'Baixar backup':'Conferir arquivo','ux-primary');run.type='submit';
  const cancel=button('Cancelar',()=>d.close());actions.append(run,cancel);let file,confirmPass;
@@ -65,11 +64,11 @@ function dialog(mode){
  let prepared=null,busy=false,baseline,pixBaseline;
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
  f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;run.disabled=cancel.disabled=true;try{
- if(mode==='export'){assert(pass.value.length>=10&&pass.value===confirmPass.value,'As senhas precisam ser iguais e ter pelo menos 10 caracteres.');info.textContent='Preparando documentos e protegendo backup…';const out=await encrypt(await snapshot(),pass.value);download(out,'raf-imoveis-completo-'+today()+'.json');info.textContent='Backup gerado. Confira o arquivo na pasta de downloads.';pass.value=confirmPass.value='';}
- else if(!prepared){assert(file.files[0]&&file.files[0].size<=MAX*1.4,'Selecione um backup de até 140 MB.');baseline=localStorage.getItem(RENT_STORAGE);pixBaseline=localStorage.getItem(PIX_STORAGE);info.textContent='Validando arquivo e documentos…';prepared=await prepare(JSON.parse(await file.files[0].text()),pass.value);info.textContent=`Arquivo validado: ${prepared.ledger.units.length} imóveis, ${prepared.ledger.entries.length} lançamentos, ${prepared.files.size} documentos. ${prepared.full?'A chave Pix também será restaurada.':'A chave Pix atual será preservada. Backup antigo não inclui documentos.'} Esta ação substitui os dados locais.`;file.disabled=pass.disabled=true;run.textContent='Substituir dados locais';const l=n('label'),c=n('input');c.type='checkbox';c.required=true;l.append(c,document.createTextNode(' Já guardei uma cópia dos dados atuais ou estou restaurando em um dispositivo vazio.'));f.insertBefore(l,actions);}
- else{if(!confirm('Substituir os dados locais pelo backup conferido?'))return;info.textContent='Restaurando…';await restore(prepared,baseline,pixBaseline);info.textContent='Restauração concluída. Recarregando…';location.reload()}
+ if(mode==='export'){assert(pass.value.length>=10&&pass.value===confirmPass.value,'As senhas precisam ser iguais e ter pelo menos 10 caracteres.');info.textContent='Preparando documentos e protegendo backup…';const out=await encrypt(onlineBackup()?await RAFOnline.exportRemoteBackup():await snapshot(),pass.value);download(out,'raf-imoveis-completo-'+today()+'.json');info.textContent='Backup gerado. Confira o arquivo na pasta de downloads.';pass.value=confirmPass.value='';}
+ else if(!prepared){assert(file.files[0]&&file.files[0].size<=MAX*1.4,'Selecione um backup de até 140 MB.');baseline=localStorage.getItem(RENT_STORAGE);pixBaseline=localStorage.getItem(PIX_STORAGE);info.textContent='Validando arquivo e documentos…';prepared=await prepare(JSON.parse(await file.files[0].text()),pass.value);if(prepared.remote)info.textContent='Backup online validado: '+prepared.remote.properties.length+' imóveis, '+prepared.remote.charges.length+' cobranças e '+prepared.remote.attachments.length+' anexos. Será restaurado somente em ambiente online vazio.';else info.textContent=`Arquivo validado: ${prepared.ledger.units.length} imóveis, ${prepared.ledger.entries.length} lançamentos, ${prepared.files.size} documentos. ${prepared.full?'A chave Pix também será restaurada.':'A chave Pix atual será preservada. Backup antigo não inclui documentos.'} Esta ação substitui os dados locais.`;file.disabled=pass.disabled=true;run.textContent='Substituir dados locais';const l=n('label'),c=n('input');c.type='checkbox';c.required=true;l.append(c,document.createTextNode(' Já guardei uma cópia dos dados atuais ou estou restaurando em um dispositivo vazio.'));f.insertBefore(l,actions);}
+ else{if(!confirm(prepared.remote?'Restaurar no ambiente online vazio?':'Substituir os dados locais pelo backup conferido?'))return;if(prepared.remote){await RAFOnline.restoreRemoteBackup(prepared.remote,label=>info.textContent=label)}else{info.textContent='Restaurando…';await restore(prepared,baseline,pixBaseline)}info.textContent='Restauração concluída. Recarregando…';location.reload()}
  }catch(err){info.textContent=err.message||'Não foi possível concluir.'}finally{busy=false;run.disabled=cancel.disabled=false}}
 }
-function enhance(){const target=root.querySelector('#backup');if(!target||root.querySelector('#raf39-backup'))return;const panel=n('section',null,'card section');panel.id='raf39-backup';panel.append(n('h2','Backup e recuperação'),n('p','Proteja seus dados e transfira uma cópia para outro dispositivo. A restauração substitui o cadastro local; não é uma sincronização.','muted'));const actions=n('div',null,'raf37-actions');actions.append(button('Backup completo com senha',()=>dialog('export'),'ux-primary'),button('Restaurar backup JSON',()=>dialog('restore')));panel.append(actions);root.append(panel);target.textContent='Backup simples (sem documentos)'}
+function enhance(){const target=root.querySelector('#backup');if(!target||root.querySelector('#raf39-backup'))return;const panel=n('section',null,'card section');panel.id='raf39-backup';panel.append(n('h2',onlineBackup()?'Backup de dados online':'Backup e recuperação'),n('p',onlineBackup()?'Baixa uma cópia protegida dos dados e anexos privados carregados do servidor. A restauração online exige ambiente vazio e usuários Auth já criados.':'Proteja seus dados e transfira uma cópia para outro dispositivo. A restauração substitui o cadastro local; não é uma sincronização.','muted'));const actions=n('div',null,'raf37-actions');const exportButton=button(onlineBackup()?'Baixar dados online com senha':'Backup completo com senha',()=>dialog('export'),'ux-primary');const restoreButton=button('Restaurar backup JSON',()=>dialog('restore'));if(onlineBackup())restoreButton.title='Restauração online exige ambiente vazio e usuários Auth já criados.';actions.append(exportButton,restoreButton);panel.append(actions);root.append(panel);target.textContent=onlineBackup()?'Dados online carregados nesta aba':'Backup simples (sem documentos)'}
 const observer=new MutationObserver(enhance);observer.observe(root,{childList:true,subtree:true});enhance();
 })();
