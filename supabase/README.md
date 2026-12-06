@@ -31,7 +31,8 @@ A importação lê somente o navegador da instalação antiga: localStorage, Ind
 
 O workflow `.github/workflows/validate.yml` verifica JavaScript, manifestos e testes em cada branch. O workflow `.github/workflows/pages.yml` só publica quando houver push em `main`. Antes de publicar:
 
-- testar dois administradores e dois inquilinos fictícios em dispositivos diferentes;\n- testar baixa parcial, quitação e estorno com motivo, mantendo a baixa estornada no histórico;
+- testar dois administradores e dois inquilinos fictícios em dispositivos diferentes;
+- testar baixa parcial, quitação e estorno com motivo, mantendo a baixa estornada no histórico;
 - conferir isolamento entre contratos, baixa parcial, quitação, documentos e restauração;
 - comparar contagens e totais da prévia com a V36;
 - só então abrir o pull request e publicar em `main`.
