@@ -28,6 +28,7 @@
    RAFOnline.enableAutosync();
    await RAFOnline.renderSubmissionReview(root);
    await RAFOnline.renderPaymentHistory(root);
+   await RAFOnline.renderAttachmentLibrary(root);
   }catch(err){root.replaceChildren(el('p','notice',err.message+' Recarregue o aplicativo. Os dados online não foram apagados.'))}
   return;
  }
