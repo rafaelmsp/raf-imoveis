@@ -8,7 +8,7 @@ O frontend continua estático no GitHub Pages. O Supabase concentra Auth, dados 
 
 - `?area=acesso`: login administrativo.
 - `?area=online`: painel administrativo autenticado; no primeiro acesso mostra a prévia e a importação idempotente do navegador.
-- `?area=inquilino`: portal individual do inquilino, com cobrança do próprio contrato, saldo, Pix, documentos privados e comprovante opcional em conferência.
+- `?area=inquilino`: portal individual do inquilino, com cobrança do próprio contrato, saldo, Pix, documentos privados, aviso de pagamento e comprovante opcional em conferência. O portal mostra se cada envio está pendente, aceito ou rejeitado.
 
 A branch `feat/online-supabase` é a cópia de validação. `main` permanece a publicação estável até o aceite com dados fictícios.
 
