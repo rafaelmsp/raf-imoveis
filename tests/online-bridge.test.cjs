@@ -28,6 +28,7 @@ test('bridge online mantém dados remotos em memória e não contém segredo de 
   assert.match(online,/Atualizar online/);
   assert.match(online,/Ver recibo parcial/);
   assert.match(online,/Saldo restante/);
+  assert.match(online,/recibo invalidado/);
   assert.match(online,/voided_at/);
   assert.doesNotMatch(online,/service_role/i);
   assert.match(backup,/RAFOnline\.exportRemoteBackup/);
