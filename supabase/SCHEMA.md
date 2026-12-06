@@ -10,7 +10,7 @@ Projeto Supabase: `aixydlwwmmcsvfiuqfvs` · região `sa-east-1` · PostgreSQL 17
 | 20261206061103 | `allow_general_ledger_entries` |
 | 20261206061114 | `allow_general_ledger_entries` |
 | 20261206072329 | `review_raf_payment_submission` |
-| 20261206083227 | `void_raf_payment` |
+| 20261206083227 | `void_raf_payment` |\n| 20261206083629 | `review_payment_external_id` |
 
 ## Dados públicos protegidos por RLS
 
