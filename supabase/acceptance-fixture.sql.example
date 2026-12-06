@@ -4,6 +4,40 @@
 
 begin;
 
+-- Barreira de segurança: o script só aceita workspace sem dados fora da fixture.
+do $
+begin
+  if exists (
+    select 1 from public.raf_properties
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and coalesce(external_id, '') not like 'fixture-%'
+  ) then
+    raise exception 'Fixture bloqueada: já existem imóveis fora da fixture neste workspace.';
+  end if;
+  if exists (
+    select 1 from public.raf_contracts
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and coalesce(external_id, '') not like 'fixture-%'
+  ) then
+    raise exception 'Fixture bloqueada: já existem contratos fora da fixture neste workspace.';
+  end if;
+  if exists (
+    select 1 from public.raf_charges
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and coalesce(external_id, '') not like 'fixture-%'
+  ) then
+    raise exception 'Fixture bloqueada: já existem cobranças fora da fixture neste workspace.';
+  end if;
+  if exists (
+    select 1 from public.raf_pix_config
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and mode = 'real'
+  ) then
+    raise exception 'Fixture bloqueada: já existe Pix real neste workspace.';
+  end if;
+end
+$;
+
 -- UUIDs do Auth: administrador e dois inquilinos fictícios.
 -- Os UUIDs de Auth abaixo estão como zero apenas para marcar placeholders.
 -- Substitua-os pelos usuários criados no Auth antes de executar.
