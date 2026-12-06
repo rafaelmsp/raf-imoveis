@@ -42,6 +42,44 @@ async function readRemote(){const s=await admin();const q=async table=>request('
 function bytes64(bytes){let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)}
 function exportRemoteBackup(){return (async()=>{const s=await admin();const q=table=>request('/rest/v1/'+table+'?workspace_id=eq.'+WORKSPACE+'&select=*',{token:s.access_token});const [properties,contracts,charges,payments,submissions,attachments,pix,audit]=await Promise.all([q('raf_properties'),q('raf_contracts'),q('raf_charges'),q('raf_payments'),q('raf_payment_submissions'),q('raf_attachments'),q('raf_pix_config'),q('raf_audit_log')]);const files=[];let total=0;for(const metadata of attachments){const url=await signedUrl(metadata.storage_path,s.access_token);const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error('Falha ao ler anexo do backup (HTTP '+response.status+').');const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length!==Number(metadata.size_bytes))throw Error('Anexo incompleto no backup: '+metadata.original_name);total+=bytes.length;if(total>100*1024*1024)throw Error('Backup online excede o limite de 100 MB.');files.push({metadata,data:bytes64(bytes)})}return {format:'raf-imoveis-online',version:1,workspace_id:WORKSPACE,createdAt:new Date().toISOString(),properties,contracts,charges,payments,payment_submissions:submissions,attachments:files,pix:pix[0]||null,audit_log:audit}})()}
 
+function decode64(value){if(typeof value!=='string'||value.length>140*1024*1024)throw Error('Dados de anexo inválidos.');return Uint8Array.from(atob(value),c=>c.charCodeAt(0))}
+function validateRemoteBackup(value){
+ if(!value||value.format!=='raf-imoveis-online'||value.version!==1||value.workspace_id!==WORKSPACE)throw Error('Backup online incompatível com este workspace.');
+ const arrays=['properties','contracts','charges','payments','payment_submissions','attachments','audit_log'];
+ for(const key of arrays)if(!Array.isArray(value[key]))throw Error('Backup online incompleto: '+key+'.');
+ const ids=(rows,label)=>{const set=new Set();for(const row of rows){if(!row||typeof row.id!=='string'||set.has(row.id))throw Error(label+' duplicado ou inválido.');set.add(row.id)}return set};
+ const properties=ids(value.properties,'Imóvel'),contracts=ids(value.contracts,'Contrato'),charges=ids(value.charges,'Cobrança'),payments=ids(value.payments,'Pagamento'),submissions=ids(value.payment_submissions,'Comprovante');
+ const chargeById=new Map(value.charges.map(row=>[row.id,row]));
+ for(const row of [...value.properties,...value.contracts,...value.charges,...value.payments,...value.payment_submissions])if(row.workspace_id!==WORKSPACE)throw Error('Backup contém workspace diferente.');
+ for(const row of value.contracts)if(!properties.has(row.property_id))throw Error('Contrato sem imóvel correspondente.');
+ for(const row of value.charges){if(row.contract_id&&!contracts.has(row.contract_id))throw Error('Cobrança sem contrato correspondente.');if(row.property_id&&!properties.has(row.property_id))throw Error('Cobrança sem imóvel correspondente.');}
+ const totals=new Map();
+ for(const row of value.payments){if(!charges.has(row.charge_id)||!(Number(row.amount_cents)>0))throw Error('Pagamento sem cobrança ou com valor inválido.');if(row.voided_at==null)totals.set(row.charge_id,(totals.get(row.charge_id)||0)+Number(row.amount_cents))}
+ for(const [chargeId,total] of totals)if(total>Number(chargeById.get(chargeId).amount_cents))throw Error('Backup contém pagamentos acima da cobrança.');
+ for(const row of value.payment_submissions)if(!charges.has(row.charge_id)||!(Number(row.amount_cents)>0))throw Error('Comprovante sem cobrança ou com valor inválido.');
+ const attachmentIds=new Set(),storagePaths=new Set();
+ for(const file of value.attachments){const m=file&&file.metadata;if(!m||m.workspace_id!==WORKSPACE||typeof m.id!=='string'||attachmentIds.has(m.id)||typeof m.storage_path!=='string'||m.storage_path.startsWith('/')||m.storage_path.includes('..'))throw Error('Metadado de anexo inválido.');if(storagePaths.has(m.storage_path))throw Error('Caminho de anexo duplicado.');attachmentIds.add(m.id);storagePaths.add(m.storage_path);if(m.contract_id&&!contracts.has(m.contract_id))throw Error('Anexo sem contrato correspondente.');if(m.charge_id&&!charges.has(m.charge_id))throw Error('Anexo sem cobrança correspondente.');const bytes=decode64(file.data);if(bytes.length!==Number(m.size_bytes)||bytes.length>15728640)throw Error('Tamanho de anexo inválido.');}
+ if(value.pix&&(value.pix.workspace_id!==WORKSPACE))throw Error('Configuração Pix de workspace diferente.');
+ return value;
+}
+function prepareRemoteBackup(value){return validateRemoteBackup(value)}
+async function restoreRemoteBackup(value,progress=()=>{}){
+ const payload=validateRemoteBackup(value),s=await admin();
+ const tables=['raf_properties','raf_contracts','raf_charges','raf_payments','raf_payment_submissions','raf_attachments','raf_pix_config','raf_import_runs','raf_audit_log'];
+ const current=await Promise.all(tables.map(table=>request('/rest/v1/'+table+'?workspace_id=eq.'+WORKSPACE+'&select=*&limit=1',{token:s.access_token})));
+ if(current.some(rows=>Array.isArray(rows)&&rows.length))throw Error('Restauração online só pode rodar em ambiente vazio.');
+ const files=payload.attachments.map(file=>({metadata:file.metadata,bytes:decode64(file.data)}));
+ for(let i=0;i<files.length;i++){const file=files[i];await binary('/storage/v1/object/raf-private/'+file.metadata.storage_path,{body:file.bytes,token:s.access_token,upsert:true});progress(Math.round(5+45*(i+1)/Math.max(1,files.length)),'Anexos restaurados…')}
+ const put=async(table,rows)=>{if(rows.length)await request('/rest/v1/'+table,{method:'POST',body:rows,token:s.access_token,prefer:'return=minimal'})};
+ progress(55,'Imóveis e contratos restaurados…');await put('raf_properties',payload.properties);await put('raf_contracts',payload.contracts);
+ progress(70,'Cobranças e pagamentos restaurados…');await put('raf_charges',payload.charges);await put('raf_payments',payload.payments);await put('raf_payment_submissions',payload.payment_submissions);
+ if(payload.pix)await put('raf_pix_config',[payload.pix]);
+ await put('raf_attachments',payload.attachments.map(file=>file.metadata));
+ await put('raf_audit_log',payload.audit_log.map(row=>{const copy={...row};delete copy.id;return copy}));
+ progress(100,'Restauração online concluída.');
+ return {properties:payload.properties.length,contracts:payload.contracts.length,charges:payload.charges.length,payments:payload.payments.length,attachments:payload.attachments.length};
+}
+
 function attachmentDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(ATTACH_DB,1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('IndexedDB indisponível.'))})}
 async function localAttachment(ref){if(!ref)return null;const db=await attachmentDb();return new Promise((resolve,reject)=>{const req=db.transaction('files','readonly').objectStore('files').get(ref.id);req.onsuccess=()=>resolve(req.result instanceof Blob?req.result:null);req.onerror=()=>reject(req.error||Error('Não foi possível ler o anexo local.'))})}
 function safeName(name){return String(name||'arquivo').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(0,100)}
@@ -61,5 +99,5 @@ function renderAccess(root,message=''){root.innerHTML='';const section=document.
 function renderSetup(root){root.innerHTML='';const section=document.createElement('section');section.className='card section';const title=document.createElement('h1');title.textContent='Preparar RAF Imóveis online';const text=document.createElement('p');text.textContent='A conta está autorizada. Confira os dados locais antes de importar para a nuvem.';const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.style.width='100%';progress.style.accentColor='#20a463';const progressLabel=textNode('p','0% · aguardando início','muted');const button=document.createElement('button');button.className='ux-primary';button.textContent='Importar este navegador';const status=document.createElement('pre');status.className='muted';const setProgress=(value,label)=>{progress.value=value;progressLabel.textContent=value+'% · '+label};button.onclick=async()=>{button.disabled=true;setProgress(10,'validando cadastro e anexos…');status.textContent='';try{const counts=await importCurrentBrowser({progress:setProgress});status.textContent='Importação concluída: '+JSON.stringify(counts);setTimeout(()=>location.reload(),500)}catch(error){status.textContent=error.message;setProgress(0,'corrija os itens indicados e tente novamente');button.disabled=false}};section.append(title,text,progress,progressLabel,button,status,logoutButton());root.append(section)}
 async function prepareOnline(root){try{const s=await currentSession();if(!s){renderAccess(root);return}await admin();if(!(await hasRemoteData())){renderSetup(root);return}const remote=await readRemote();globalThis.__rafOnlineMode=true;writeLocalRemote(remote);const status=document.createElement('p');status.className='notice';status.textContent='Online · dados carregados do Supabase';status.append(document.createTextNode(' '),logoutButton());root.before(status);return true}catch(error){clearSession();renderAccess(root,error.message);return false}}
 function enableAutosync(){if(typeof window.persistRentState!=='function'||window.__rafOnlineAutosync)return;const original=window.persistRentState;window.persistRentState=function(){const result=original.apply(this,arguments);void importCurrentBrowser().catch(error=>console.warn('Sincronização online pendente',error));return result};window.__rafOnlineAutosync=true}
-window.RAFOnline=Object.freeze({currentSession,login,logout,admin,readRemote,exportRemoteBackup,savePixConfig,reviewPaymentSubmission,renderSubmissionReview,importCurrentBrowser,prepareOnline,prepareTenant,renderAccess,enableAutosync,writeLocalRemote});
+window.RAFOnline=Object.freeze({currentSession,login,logout,admin,readRemote,exportRemoteBackup,prepareRemoteBackup,restoreRemoteBackup,savePixConfig,reviewPaymentSubmission,renderSubmissionReview,importCurrentBrowser,prepareOnline,prepareTenant,renderAccess,enableAutosync,writeLocalRemote});
 })();
