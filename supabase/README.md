@@ -1,13 +1,37 @@
-# Supabase online — RAF Imóveis
+# RAF Imóveis online — Supabase + GitHub Pages
 
 Projeto exclusivo: `raf-imoveis` · ref `aixydlwwmmcsvfiuqfvs` · região `sa-east-1` · plano Free.
 
-As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` foram aplicadas ao projeto. Elas criam Auth por usuário, RLS por administrador ou contrato, tabelas de imóveis, contratos, cobranças, pagamentos, comprovantes, auditoria e um bucket privado `raf-private`.
+O frontend continua estático no GitHub Pages. O Supabase concentra Auth, dados compartilhados, RLS e o bucket privado `raf-private`. A chave usada no navegador é somente a publishable; `service_role`, senhas e dados reais nunca entram no repositório.
 
-O frontend publicado no GitHub Pages usa somente a URL do projeto e a chave publishable. A chave `service_role`, senhas e dados reais nunca entram no repositório.
+## Rotas de teste
 
-Antes do uso real, criar as duas contas administrativas em Supabase Auth e inserir seus UUIDs em `public.raf_memberships` com `role = 'admin'`. Os inquilinos entram por convite e recebem uma linha `role = 'tenant'` vinculada ao contrato. O cadastro público permanece desativado.
+- `?area=acesso`: login administrativo.
+- `?area=online`: painel administrativo autenticado; no primeiro acesso mostra a prévia e a importação idempotente do navegador.
+- `?area=inquilino`: portal individual do inquilino, com cobrança do próprio contrato, saldo, Pix, documentos privados e comprovante opcional em conferência.
 
-A branch `feat/online-supabase` contém a tela de login, a importação idempotente do armazenamento local, a prévia de migração e o carregamento do painel a partir do Supabase. A publicação em `main` só deve ocorrer após testar com dados fictícios e validar as políticas RLS.
+A branch `feat/online-supabase` é a cópia de validação. `main` permanece a publicação estável até o aceite com dados fictícios.
 
-O plano Free não inclui backup automático. Use a rotina de backup protegido do aplicativo e valide restauração antes de migrar dados reais.
+## Preparação do Auth
+
+1. Criar as duas contas administrativas em Supabase Auth, uma para Rafael e outra para a mãe.
+2. Inserir os UUIDs na tabela `public.raf_memberships` com `workspace_id = 00000000-0000-0000-0000-000000000001` e `role = 'admin'`.
+3. Criar cada inquilino em Auth e inserir uma linha `role = 'tenant'` com o `contract_id` correspondente. O usuário não recebe acesso a outro contrato.
+4. Os convites e senhas devem ser feitos pelo painel do Supabase; não coloque credenciais no GitHub ou no chat.
+
+As migrations `raf_imoveis_online_foundation` e `allow_general_ledger_entries` já foram aplicadas no projeto. O schema inclui imóveis, contratos, cobranças, pagamentos com `paid_on` separado de autoria/confirmação, comprovantes, anexos, Pix, auditoria e controle de importação.
+
+## Importação V36
+
+A importação lê somente o navegador da instalação antiga: localStorage, IndexedDB e Pix. Exibe prévia, conta anexos faltantes e usa fingerprint em `raf_import_runs` para uma segunda execução não duplicar registros. O bucket de anexos é privado e os links do portal são assinados por tempo limitado.
+
+## Validação e publicação
+
+O workflow `.github/workflows/validate.yml` verifica JavaScript, manifestos e testes em cada branch. O workflow `.github/workflows/pages.yml` só publica quando houver push em `main`. Antes de publicar:
+
+- testar dois administradores e dois inquilinos fictícios em dispositivos diferentes;
+- conferir isolamento entre contratos, baixa parcial, quitação, documentos e restauração;
+- comparar contagens e totais da prévia com a V36;
+- só então abrir o pull request e publicar em `main`.
+
+O plano Free não inclui backup automático. Use o backup protegido do aplicativo e guarde uma cópia do JSON e anexos fora do diretório público.
