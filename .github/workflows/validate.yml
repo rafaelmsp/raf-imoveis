@@ -1,0 +1,25 @@
+name: Validar RAF Imoveis
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validar JavaScript e manifestos
+        run: |
+          find public -name "*.js" -print0 | xargs -0 -n1 node --check
+          python -m json.tool public/portal/manifest.webmanifest > /dev/null
+          python -m json.tool public/manifest.webmanifest > /dev/null
+          test -s public/index.html
+      - name: Testar domínio e restauração
+        run: node --test tests/backup.test.cjs tests/lease-domain.test.cjs
