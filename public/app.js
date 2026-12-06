@@ -1,4 +1,4 @@
-const sections=[['inicio','⌂','Início'],['imoveis','▥','Imóveis'],['alugueis','▣','Aluguéis'],['financeiro','↕','Financeiro'],['rafael','▤','Rafael'],['relatorios','▧','Relatórios'],['pix','◇','PIX']];
+const sections=[['inicio','⌂','Início'],['rafael','▤','Rafael'],['imoveis','▥','Imóveis'],['alugueis','▣','Aluguéis'],['financeiro','↕','Financeiro'],['relatorios','▧','Relatórios'],['pix','◇','PIX']];
 const names={inicio:'Painel financeiro',imoveis:'Imóveis',alugueis:'Controle de aluguéis',financeiro:'Contas a pagar e receber',rafael:'Contas Levantadas — Rafael',relatorios:'Central de relatórios',pix:'Configuração PIX'};
 const fmt=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
