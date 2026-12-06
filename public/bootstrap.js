@@ -36,10 +36,17 @@
   access.hidden=true;document.querySelector('#pageTitle').textContent='Área do inquilino';
   const theme=document.getElementById('theme');theme.onclick=()=>{document.body.classList.toggle('dark')};
   for(const a of document.querySelectorAll('.brand'))a.href='?area=acesso';
-  const h=el('section','hero raf42-hero');h.append(el('small','','RAF IMÓVEIS'),el('h1','','Seu aluguel, sem complicação.'),el('p','','Consulte cobranças, pagamentos e recibos pelo acesso individual.'));
-  const card=el('section','card raf42-access');card.append(el('h2','','Área do inquilino'),el('p','raf42-note','O acesso do inquilino será liberado após o convite e a vinculação do contrato.'));
-  const features=el('div','raf42-options');for(const name of ['Meu aluguel','Pagamento Pix','Histórico e vencimentos','Meus recibos'])features.append(el('div','raf42-option',name));card.append(features,link('Voltar ao acesso','?area=acesso','raf42-account'));
-  root.replaceChildren(h,card);document.querySelector('.footer-caption').textContent='RAF Imóveis · Acessos individuais';return;
+  try{
+   await add('./raf-online.js?v=1');
+   await add('./vendor/qrcode-generator-1.4.4.js');
+   await add('./pix-core.js?v=25');
+   const ready=await RAFOnline.prepareTenant(root);
+   if(!ready)return;
+   document.querySelector('.footer-caption').textContent='RAF Imóveis · Portal do inquilino';
+  }catch(err){
+   root.replaceChildren(el('p','notice',err.message+' Recarregue o aplicativo.'));
+  }
+  return;
  }
  try{
   root.textContent='Carregando RAF Imóveis…';
