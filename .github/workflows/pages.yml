@@ -28,7 +28,7 @@ jobs:
           test -s public/assets/icon-192.png
           test -s public/assets/icon-512.png
       - name: Testar backup e restauração
-        run: node --test tests/backup.test.cjs
+        run: node --test tests/backup.test.cjs tests/lease-domain.test.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
