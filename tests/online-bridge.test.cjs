@@ -53,6 +53,7 @@ test('estorno online preserva o histórico e exige motivo',()=>{
 
 test('fixture de aceite é repetível e não usa Pix real',()=>{
   assert.match(fixture,/on conflict \(id\)/);
+  assert.match(fixture,/Fixture bloqueada/);
   assert.match(fixture,/mode, key_type, pix_key/);
   assert.match(fixture,/fixture-pix@example\.invalid/);
   assert.match(acceptanceCheck,/masked_key/);
