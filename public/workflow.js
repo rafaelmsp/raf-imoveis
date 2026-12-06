@@ -41,7 +41,7 @@ function dashboard(){
  for(const [label,count,desc,action] of [['Atrasados',late.length,'Todas as competências',()=>{rentArrearsExpanded=true;openRents('late')}],['A receber',open.length,'Cobranças do mês',()=>openRents('unpaid')],['A gerar',ready.length,'Imóveis aptos no mês',()=>openRents('missing')],['Quitados',selected.filter(e=>e.paid===e.amount).length,'Cobranças do mês',()=>openRents('paid')]]){
  const b=btn('',action,'raf37-tile');b.append(node('span','',label),node('strong','',String(count)),node('small','',desc));grid.append(b)}
  panel.append(grid);
- const actions=node('div','raf37-actions');actions.append(btn('Gerenciar imóveis',()=>go('imoveis')),btn('Cobrança Pix',()=>go('pix'),'ux-primary'),btn('Relatórios e backup',()=>go('relatorios')));panel.append(actions);
+ const actions=node('div','raf37-actions');actions.append(btn('Contas levantadas — Rafael',()=>go('rafael'),'raf46-rafael'),btn('Gerenciar imóveis',()=>go('imoveis')),btn('Cobrança Pix',()=>go('pix'),'ux-primary'),btn('Relatórios e backup',()=>go('relatorios')));panel.append(actions);
  root.querySelector('.hero')?.after(panel);
 }
 function searchCards(route){
