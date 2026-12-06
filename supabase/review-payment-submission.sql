@@ -70,11 +70,13 @@ begin
     end if;
 
     insert into public.raf_payments(
-      workspace_id, charge_id, amount_cents, paid_on,
+      workspace_id, charge_id, external_id, amount_cents, paid_on,
       created_by, confirmed_by, confirmed_at
     )
     values (
-      v_submission.workspace_id, v_charge.id, v_submission.amount_cents, p_paid_on,
+      v_submission.workspace_id, v_charge.id,
+      'submission-' || v_submission.id::text,
+      v_submission.amount_cents, p_paid_on,
       (select auth.uid()), (select auth.uid()), now()
     )
     returning id into v_payment_id;
