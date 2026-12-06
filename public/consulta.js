@@ -20,11 +20,11 @@ function metric(title,value,detail,action,style){const b=btn('',action,'card raf
 function notice(text){return n('p','raf48-note',text)}
 function heading(title,sub){const h=n('section','raf48-heading raf49-banner');h.style.setProperty('--raf49-art','url(./assets/art/'+({inicio:'dashboard-hero',rafael:'patrimonio',alugueis:'alugueis',financeiro:'patrimonio'}[route]||'dashboard-hero')+'.webp)');h.append(n('small','raf49-kicker','RAF IMÓVEIS'),n('h1','',title),n('p','',sub));return h}
 function entry(e,isRent=false){
- const a=n('article','card raf48-row'),h=n('div','raf48-rowhead'),info=n('div');
+ const a=n('article','card raf48-row raf50-state-'+tone(e)),h=n('div','raf48-rowhead'),info=n('div');
  info.append(n('h3','',isRent?(initialProperties().find(u=>u.id===e.unitId)?.unit||e.description):e.description),n('span','muted',isRent?(e.tenantName||'Inquilino não informado')+' · '+monthName(e.month):e.kind==='expense'?'Despesa':'Receita'));
  h.append(info,n('span','raf48-badge '+tone(e),label(e)));a.append(h,n('strong','raf48-value',fmt(e.amount)),n('p','','Vencimento: '+date(e.due)));
- if(e.paid>0){a.append(n('p','','Pago: '+fmt(e.paid)));const p=Array.isArray(e.payments)?e.payments:[];for(const x of p)if(validDate(x.date)&&Number.isSafeInteger(x.amount))a.append(n('p','muted','Pagamento em '+date(x.date)+' · '+fmt(x.amount)))}
- if(open(e)>0)a.append(n('p','raf48-open','Falta pagar: '+fmt(open(e))));
+ if(e.paid>0){a.append(n('p','raf50-received','Pago: '+fmt(e.paid)));const p=Array.isArray(e.payments)?e.payments:[];for(const x of p)if(validDate(x.date)&&Number.isSafeInteger(x.amount))a.append(n('p','muted','Pagamento em '+date(x.date)+' · '+fmt(x.amount)))}
+ if(open(e)>0)a.append(n('p','raf48-open', (e.kind==='income'?'Falta receber: ':'Falta pagar: ')+fmt(open(e))));
  if(e.receipt&&validAttachment(e.receipt))a.append(btn('Ver comprovante',()=>viewAttachment(e.receipt)));
  if(isRent&&e.rentReceipt){a.append(n('p','muted','Recibo emitido em '+date(e.rentReceipt.issuedOn)))}
  return a
@@ -38,11 +38,11 @@ function render(){
  if(!state){root.append(notice('Ainda não há dados salvos neste aparelho. Os dados do Rafael estarão disponíveis aqui quando a sincronização for ativada.'));return}
  if(route==='inicio'){
  root.append(heading('Resumo do mês',monthName(month)));const grid=n('div','raf48-grid');
- grid.append(metric('Aluguéis recebidos',fmt(total(rents,e=>e.paid)),rents.filter(e=>!open(e)).length+' aluguel(is) pago(s)',()=>go('alugueis','paid'),'positive'),metric('Falta receber',fmt(total(rents,open)),'Aluguéis deste mês',()=>go('alugueis','open')),metric('Contas pagas',fmt(total(expenses,e=>e.paid)),'Despesas deste mês',()=>go('financeiro','paid')),metric('Contas a pagar',fmt(total(expenses,open)),'Despesas deste mês',()=>go('financeiro','open')));
+ grid.append(metric('Aluguéis recebidos',fmt(total(rents,e=>e.paid)),rents.filter(e=>!open(e)).length+' aluguel(is) pago(s)',()=>go('alugueis','paid'),'positive'),metric('Falta receber',fmt(total(rents,open)),'Aluguéis deste mês',()=>go('alugueis','open'),'raf50-pending'),metric('Contas pagas',fmt(total(expenses,e=>e.paid)),'Despesas deste mês',()=>go('financeiro','paid'),'raf50-paid-expense'),metric('Contas a pagar',fmt(total(expenses,open)),'Despesas deste mês',()=>go('financeiro','open'),'raf50-pending'));
  root.append(grid);
  const c=n('section','card raf48-callout raf49-rafael');c.append(n('div','raf49-rafael-art'),n('h2','','Contas do Rafael'),n('p','','Despesas e receitas registradas por Rafael.'),btn('Ver contas do Rafael',()=>go('rafael'),'ux-primary'));root.append(c);
- const a=n('section','card raf48-callout');a.append(n('h2','','Aluguéis atrasados'),n('strong','raf48-value',fmt(total(late,open))),n('p','',late.length+' cobrança(s) em atraso, de todos os meses.'),btn('Ver quem está atrasado',()=>go('alugueis','late')));root.append(a);
- const balance=n('section','card raf48-callout');balance.append(n('h2','','Recebido menos contas pagas'),n('strong','raf48-value',fmt(total(income,e=>e.paid)-total(expenses,e=>e.paid))),n('p','muted','Resultado dos registros deste mês. Não é o saldo do banco.'));root.append(balance);return;
+ const a=n('section','card raf48-callout '+(late.length?'raf50-overdue':'raf50-clear'));a.append(n('h2','','Aluguéis atrasados'),n('strong','raf48-value',fmt(total(late,open))),n('p','',late.length+' cobrança(s) em atraso, de todos os meses.'),btn('Ver quem está atrasado',()=>go('alugueis','late')));root.append(a);
+ const net=total(income,e=>e.paid)-total(expenses,e=>e.paid);const balance=n('section','card raf48-callout '+(net<0?'raf50-overdue':'raf50-clear'));balance.append(n('h2','','Recebido menos contas pagas'),n('strong','raf48-value',fmt(net)),n('p','muted','Resultado dos registros deste mês. Não é o saldo do banco.'));root.append(balance);return;
  }
  let list=route==='rafael'?raf:route==='alugueis'?(filter==='late'?late:rents):expenses;
  root.append(heading(route==='rafael'?'Contas do Rafael':route==='alugueis'?'Aluguéis':'Contas a pagar e pagas',filter==='late'?'Atrasos de todos os meses':monthName(month)));
