@@ -2,7 +2,7 @@
 
 Projeto exclusivo: `raf-imoveis` · ref `aixydlwwmmcsvfiuqfvs` · região `sa-east-1` · plano Free.
 
-O frontend continua estático no GitHub Pages. O Supabase concentra Auth, dados compartilhados, RLS e o bucket privado `raf-private`. A chave usada no navegador é somente a publishable; `service_role`, senhas e dados reais nunca entram no repositório.
+O frontend continua estático no GitHub Pages. O Supabase concentra Auth, dados compartilhados, RLS e o bucket privado `raf-private`. A chave usada no navegador é somente a publishable; `service_role`, senhas e dados reais nunca entram no repositório. No modo online, os dados remotos ficam somente na memória da aba; o cache do PWA guarda apenas a shell estática.
 
 ## Rotas de teste
 
