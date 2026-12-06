@@ -7,6 +7,7 @@ const bootstrap=fs.readFileSync('public/bootstrap.js','utf8');
 const auth=fs.readFileSync('supabase/auth-setup.sql.example','utf8');
 const backup=fs.readFileSync('public/backup.js','utf8');
 const voidSql=fs.readFileSync('supabase/void-payment.sql','utf8');
+const reviewSql=fs.readFileSync('supabase/review-payment-submission.sql','utf8');
 
 test('bridge online mantém dados remotos em memória e não contém segredo de servidor',()=>{
   assert.match(online,/__rafOnlineMode/);
@@ -42,6 +43,7 @@ test('estorno online preserva o histórico e exige motivo',()=>{
   assert.match(voidSql,/payment\.voided/);
   assert.match(voidSql,/voided_at/);
   assert.match(voidSql,/revoke all on function public\.void_raf_payment/);
+  assert.match(reviewSql,/submission-' \\|\\| v_submission\.id/);
 });
 
 test('roteiro Auth exige substituir placeholders antes da execução',()=>{
