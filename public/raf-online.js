@@ -67,6 +67,49 @@ async function renderPaymentHistory(root){
  return true;
 }
 async function renderSubmissionReview(root){const s=await admin();const pending=await request('/rest/v1/raf_payment_submissions?workspace_id=eq.'+WORKSPACE+'&status=eq.pending&select=*&order=submitted_at.asc',{token:s.access_token});const old=root.querySelector('#raf-submission-review');if(old)old.remove();if(!pending.length)return false;const ids=[...new Set(pending.map(x=>x.charge_id).filter(Boolean))];const charges=ids.length?await request('/rest/v1/raf_charges?workspace_id=eq.'+WORKSPACE+'&id='+quoteIn(ids)+'&select=id,description,due_date,amount_cents,contract_id',{token:s.access_token}):[];const chargeById=new Map(charges.map(x=>[x.id,x]));const panel=document.createElement('section');panel.id='raf-submission-review';panel.className='card section';panel.append(textNode('h2','Comprovantes pendentes'),textNode('p','Confira o crédito no banco antes de aceitar. Só a aceitação administrativa cria a baixa e atualiza o saldo.','muted'));for(const item of pending){const charge=chargeById.get(item.charge_id);const card=document.createElement('article');card.className='card';card.append(textNode('h3',charge?.description||'Cobrança não encontrada'),textNode('p','Valor informado: '+moneyCents(item.amount_cents)+' · Enviado em '+String(item.submitted_at||'').slice(0,10)));if(item.attachment_path){const doc=document.createElement('button');doc.type='button';doc.textContent='Abrir comprovante';doc.onclick=async()=>{doc.disabled=true;try{const url=await signedUrl(item.attachment_path,s.access_token);window.open(url,'_blank','noopener')}catch(error){doc.textContent=error.message}finally{doc.disabled=false}};card.append(doc)}const paidOn=document.createElement('input');paidOn.type='date';paidOn.value=String(item.submitted_at||'').slice(0,10)||new Date().toISOString().slice(0,10);paidOn.max=new Date().toISOString().slice(0,10);const note=document.createElement('textarea');note.placeholder='Observação opcional';const status=textNode('p','');const accept=document.createElement('button');accept.type='button';accept.className='ux-primary';accept.textContent='Aceitar e baixar';const reject=document.createElement('button');reject.type='button';reject.textContent='Rejeitar';const run=async decision=>{accept.disabled=reject.disabled=true;status.textContent='Registrando revisão…';try{await reviewPaymentSubmission(item.id,decision,decision==='accept'?paidOn.value:null,note.value.trim());location.reload()}catch(error){status.textContent=error.message;accept.disabled=reject.disabled=false}};accept.onclick=()=>run('accept');reject.onclick=()=>run('reject');card.append(textNode('label','Data efetiva'),paidOn,note,accept,reject,status);panel.append(card)}root.append(panel);return true}
+async function renderAttachmentLibrary(root){
+ const s=await admin();
+ const attachments=await request('/rest/v1/raf_attachments?workspace_id=eq.'+WORKSPACE+'&select=*&order=created_at.desc',{token:s.access_token});
+ const old=root.querySelector('#raf-attachment-library');
+ if(old)old.remove();
+ if(!Array.isArray(attachments)||!attachments.length)return false;
+ const contractIds=[...new Set(attachments.map(x=>x.contract_id).filter(Boolean))];
+ const chargeIds=[...new Set(attachments.map(x=>x.charge_id).filter(Boolean))];
+ const [contracts,charges]=await Promise.all([
+  contractIds.length?request('/rest/v1/raf_contracts?workspace_id=eq.'+WORKSPACE+'&id='+quoteIn(contractIds)+'&select=id,tenant_name,property_id',{token:s.access_token}):[],
+  chargeIds.length?request('/rest/v1/raf_charges?workspace_id=eq.'+WORKSPACE+'&id='+quoteIn(chargeIds)+'&select=id,description,contract_id',{token:s.access_token}):[]
+ ]);
+ const contractById=new Map(contracts.map(x=>[x.id,x]));
+ const chargeById=new Map(charges.map(x=>[x.id,x]));
+ const panel=document.createElement('section');
+ panel.id='raf-attachment-library';
+ panel.className='card section';
+ panel.append(textNode('h2','Documentos privados'),textNode('p','Os links são assinados por tempo limitado e não ficam públicos no GitHub Pages.','muted'));
+ for(const item of attachments){
+  const card=document.createElement('article');
+  card.className='card';
+  const charge=chargeById.get(item.charge_id);
+  const contract=contractById.get(item.contract_id)||contractById.get(charge?.contract_id);
+  const bytes=Number(item.size_bytes)||0;
+  const size=bytes>=1048576?(bytes/1048576).toFixed(1)+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
+  card.append(textNode('h3',item.original_name||'Documento'),textNode('p',(item.mime_type||'arquivo')+' · '+size+' · '+(charge?.description||contract?.tenant_name||'Contrato'),'muted'));
+  const status=textNode('p','');
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent='Abrir documento seguro';
+  button.onclick=async()=>{
+   button.disabled=true;
+   status.textContent='Gerando link…';
+   try{const url=await signedUrl(item.storage_path,s.access_token);window.open(url,'_blank','noopener');status.textContent='Link aberto.'}
+   catch(error){status.textContent=error.message}
+   finally{button.disabled=false}
+  };
+  card.append(button,status);
+  panel.append(card);
+ }
+ root.append(panel);
+ return true;
+}
 async function login(email,password,remember){const x=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});return saveSession(x,remember)}
 async function currentSession(){const s=loadStored();if(!s)return null;if(s.expires_at>Math.floor(Date.now()/1000)+60)return s;try{const x=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}});return saveSession(x,s.remember)}catch{clearSession();return null}}
 async function logout(){const s=loadStored();clearSession();if(s)try{await request('/auth/v1/logout?scope=local',{method:'POST',token:s.access_token})}catch{}}
@@ -170,5 +213,5 @@ function renderAccess(root,message=''){root.innerHTML='';const section=document.
 function renderSetup(root){root.innerHTML='';const section=document.createElement('section');section.className='card section';const title=document.createElement('h1');title.textContent='Preparar RAF Imóveis online';const text=document.createElement('p');text.textContent='A conta está autorizada. Confira os dados locais antes de importar para a nuvem.';const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.style.width='100%';progress.style.accentColor='#20a463';const progressLabel=textNode('p','0% · aguardando início','muted');const button=document.createElement('button');button.className='ux-primary';button.textContent='Importar este navegador';const status=document.createElement('pre');status.className='muted';const setProgress=(value,label)=>{progress.value=value;progressLabel.textContent=value+'% · '+label};button.onclick=async()=>{button.disabled=true;setProgress(10,'validando cadastro e anexos…');status.textContent='';try{const counts=await importCurrentBrowser({progress:setProgress});status.textContent='Importação concluída: '+JSON.stringify(counts);setTimeout(()=>location.reload(),500)}catch(error){status.textContent=error.message;setProgress(0,'corrija os itens indicados e tente novamente');button.disabled=false}};section.append(title,text,progress,progressLabel,button,status,logoutButton());root.append(section)}
 async function prepareOnline(root){try{const s=await currentSession();if(!s){renderAccess(root);return}await admin();if(!(await hasRemoteData())){renderSetup(root);return}const remote=await readRemote();globalThis.__rafOnlineMode=true;writeLocalRemote(remote);const status=document.createElement('p');status.className='notice';status.textContent='Online · dados carregados do Supabase';status.append(document.createTextNode(' '),logoutButton());root.before(status);return true}catch(error){clearSession();renderAccess(root,error.message);return false}}
 function enableAutosync(){if(typeof window.persistRentState!=='function'||window.__rafOnlineAutosync)return;const original=window.persistRentState;window.persistRentState=function(){const result=original.apply(this,arguments);void importCurrentBrowser().catch(error=>console.warn('Sincronização online pendente',error));return result};window.__rafOnlineAutosync=true}
-window.RAFOnline=Object.freeze({currentSession,login,logout,admin,readRemote,exportRemoteBackup,prepareRemoteBackup,restoreRemoteBackup,savePixConfig,reviewPaymentSubmission,voidPayment,renderSubmissionReview,renderPaymentHistory,importCurrentBrowser,prepareOnline,prepareTenant,renderAccess,enableAutosync,writeLocalRemote});
+window.RAFOnline=Object.freeze({currentSession,login,logout,admin,readRemote,exportRemoteBackup,prepareRemoteBackup,restoreRemoteBackup,savePixConfig,reviewPaymentSubmission,voidPayment,renderSubmissionReview,renderPaymentHistory,renderAttachmentLibrary,importCurrentBrowser,prepareOnline,prepareTenant,renderAccess,enableAutosync,writeLocalRemote});
 })();
