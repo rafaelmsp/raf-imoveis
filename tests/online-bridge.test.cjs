@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const online=fs.readFileSync('public/raf-online.js','utf8');
 const bootstrap=fs.readFileSync('public/bootstrap.js','utf8');
 const auth=fs.readFileSync('supabase/auth-setup.sql.example','utf8');
+const backup=fs.readFileSync('public/backup.js','utf8');
 
 test('bridge online mantém dados remotos em memória e não contém segredo de servidor',()=>{
   assert.match(online,/__rafOnlineMode/);
@@ -13,7 +14,11 @@ test('bridge online mantém dados remotos em memória e não contém segredo de 
   assert.match(online,/raf_import_runs/);
   assert.match(online,/raf_payment_submissions/);
   assert.match(online,/review_raf_payment_submission/);
+  assert.match(online,/format:'raf-imoveis-online'/);
+  assert.match(online,/exportRemoteBackup/);
   assert.doesNotMatch(online,/service_role/i);
+  assert.match(backup,/RAFOnline\.exportRemoteBackup/);
+  assert.match(backup,/restoreButton\.disabled=true/);
 });
 
 test('rotas online usam sessão e portal isolado',()=>{
