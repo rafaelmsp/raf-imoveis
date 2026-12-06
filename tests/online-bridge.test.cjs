@@ -22,6 +22,7 @@ test('bridge online mantém dados remotos em memória e não contém segredo de 
   assert.match(online,/restoreRemoteBackup/);
   assert.match(online,/void_raf_payment/);
   assert.match(online,/renderPaymentHistory/);
+  assert.match(online,/renderAttachmentLibrary/);
   assert.match(online,/voided_at/);
   assert.doesNotMatch(online,/service_role/i);
   assert.match(backup,/RAFOnline\.exportRemoteBackup/);
@@ -34,6 +35,7 @@ test('rotas online usam sessão e portal isolado',()=>{
   assert.match(bootstrap,/RAFOnline\.prepareOnline/);
   assert.match(bootstrap,/RAFOnline\.prepareTenant/);
   assert.match(bootstrap,/RAFOnline\.renderPaymentHistory/);
+  assert.match(bootstrap,/RAFOnline\.renderAttachmentLibrary/);
   assert.match(online,/contract_id/);
   assert.match(online,/signed/);
 });
