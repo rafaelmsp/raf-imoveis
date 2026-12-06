@@ -1,0 +1,12 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const ctx=vm.createContext({Date});
+vm.runInContext(fs.readFileSync('public/lease-domain.js','utf8'),ctx);
+const api=ctx.RafLease;
+const unit={id:'ap1',unit:'AP 1'};
+const bill={id:'rent-2026-12-ap1',kind:'income',category:'rent',unitId:'ap1',tenantName:'Pessoa Teste',month:'2026-12',amount:100000,paid:100000,payments:[{date:'2026-12-01',amount:60000},{date:'2026-12-05',amount:40000}]};
+test('emite recibo persistente e verifica data e valores',()=>{const e=structuredClone(bill);e.rentReceipt=api.issue(e,unit,'Administrador','2026-12-05','rec-1');assert.equal(e.rentReceipt.amount,100000);assert.equal(api.verify(e,unit).id,'rec-1');e.payments[0].amount=50000;assert.throws(()=>api.verify(e,unit));});
+test('rejeita cobrança parcial, sem inquilino e histórico inconsistente',()=>{for(const patch of [{paid:50000},{tenantName:''},{payments:[]},{payments:[{date:'2026-12-06',amount:100000}]}])assert.throws(()=>api.issue({...bill,...patch},unit,'Administrador','2026-12-05','rec-2'));});
+test('entrada pública não importa os scripts de administração',()=>{const html=fs.readFileSync('public/index.html','utf8');assert.match(html,/bootstrap\.js/);assert.doesNotMatch(html,/<script[^>]+src="\.\/app\.js/);assert.doesNotMatch(html,/tenant-packet|tenant-export/);const portal=fs.readFileSync('public/portal/index.html','utf8');assert.match(portal,/\.\.\/\?area=inquilino/);assert.doesNotMatch(portal,/private\.js|type="file"/);});
