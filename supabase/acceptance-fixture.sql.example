@@ -5,14 +5,8 @@
 begin;
 
 -- UUIDs do Auth: administrador e dois inquilinos fictícios.
-do $$
-begin
-  if '00000000-0000-0000-0000-000000000000'::uuid in (
-    '00000000-0000-0000-0000-000000000000'::uuid
-  ) then
-    raise exception 'Substitua os UUIDs do fixture antes de executar.';
-  end if;
-end $$;
+-- Os UUIDs de Auth abaixo estão como zero apenas para marcar placeholders.
+-- Substitua-os pelos usuários criados no Auth antes de executar.
 
 -- Imóveis fictícios.
 insert into public.raf_properties
