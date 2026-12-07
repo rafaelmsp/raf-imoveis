@@ -23,30 +23,26 @@ jobs:
         with:
           node-version: 22
 
-      - name: Abrir Quick Tunnel temporário
+      - name: Abrir túnel HTTPS temporário (localhost.run)
         run: |
           set -euo pipefail
           TMP_DIR="$(mktemp -d)"
           echo "TMP_DIR=$TMP_DIR" >> "$GITHUB_ENV"
           mkdir -p "$TMP_DIR/bootstrap"
           printf '%s\n' '<!doctype html><title>RAF passkey lab</title><p>Preparando laboratório descartável…</p>' > "$TMP_DIR/bootstrap/index.html"
-          curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/cloudflare/cloudflared/releases/download/2025.2.0/cloudflared-linux-amd64" \
-            -o "$TMP_DIR/cloudflared"
-          chmod 755 "$TMP_DIR/cloudflared"
           python3 -m http.server 4173 --bind 127.0.0.1 --directory "$TMP_DIR/bootstrap" > "$TMP_DIR/bootstrap.log" 2>&1 &
           BOOTSTRAP_PID=$!
-          "$TMP_DIR/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:4173 > "$TMP_DIR/tunnel.log" 2>&1 &
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:4173 localhost.run > "$TMP_DIR/tunnel.log" 2>&1 &
           TUNNEL_PID=$!
           echo "TUNNEL_PID=$TUNNEL_PID" >> "$GITHUB_ENV"
           PUBLIC_URL=""
           for attempt in $(seq 1 90); do
-            PUBLIC_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$TMP_DIR/tunnel.log" | head -1 || true)"
+            PUBLIC_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+\.(lhr\.life|lhr\.rocks|localhost\.run)' "$TMP_DIR/tunnel.log" | head -1 || true)"
             if [ -n "$PUBLIC_URL" ]; then break; fi
             sleep 1
           done
           if [ -z "$PUBLIC_URL" ]; then
-            echo "cloudflared não publicou URL; log do túnel:" >&2
+            echo "localhost.run não publicou URL; log do túnel:" >&2
             cat "$TMP_DIR/tunnel.log" >&2 || true
             exit 1
           fi
