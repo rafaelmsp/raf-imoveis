@@ -5,9 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const BASE_URL = (process.env.RAF_BASE_URL || 'https://127.0.0.1:4173').replace(/\\/+$/, '');
-const API_URL = (process.env.SUPABASE_URL || '').replace(/\\/+$/, '');
-const SEED_URL = (process.env.SUPABASE_SEED_URL || API_URL).replace(/\\/+$/, '');
+const BASE_URL = (process.env.RAF_BASE_URL || 'https://127.0.0.1:4173').replace(/\/+$/, '');
+const API_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SEED_URL = (process.env.SUPABASE_SEED_URL || API_URL).replace(/\/+$/, '');
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const RESULTS_PATH = process.env.PASSKEY_RESULTS || path.join(process.cwd(), 'passkey-https-results.json');
 const WORKSPACE = '00000000-0000-0000-0000-000000000001';
