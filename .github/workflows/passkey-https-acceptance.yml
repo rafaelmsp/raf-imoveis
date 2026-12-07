@@ -1,0 +1,166 @@
+name: Aceite passkey HTTPS isolado
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - test/passkey-https-acceptance
+
+permissions:
+  contents: read
+
+jobs:
+  passkey-https:
+    name: WebAuthn em HTTPS local
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Baixar a branch de teste
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Playwright e Chromium
+        run: |
+          set -euo pipefail
+          npm init -y >/dev/null 2>&1
+          npm install --no-save --no-package-lock playwright@latest >/dev/null
+          npx playwright install --with-deps chromium
+
+      - name: Iniciar Supabase local com WebAuthn HTTPS
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          echo "TMP_DIR=$TMP_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$TMP_DIR/supabase/migrations"
+          cp tests/fixtures/local-online-schema.sql "$TMP_DIR/supabase/migrations/00000000000000_local_online.sql"
+          cd "$TMP_DIR"
+          npx --yes supabase@latest init
+          rm -f "$TMP_DIR/supabase/config.jsonc"
+          cat >> "$TMP_DIR/supabase/config.toml" <<'TOML'
+          [auth.passkey]
+          enabled = true
+
+          [auth.webauthn]
+          rp_display_name = "RAF HTTPS Fixture"
+          rp_id = "127.0.0.1"
+          rp_origins = ["https://127.0.0.1:4173"]
+          TOML
+          npx --yes supabase@latest start
+          npx --yes supabase@latest db reset --local --yes
+          npx --yes supabase@latest status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' > "$TMP_DIR/status.env"
+          test "$(wc -l < "$TMP_DIR/status.env")" -eq 3
+
+      - name: Executar passkey em HTTPS com proxy local
+        run: |
+          set -euo pipefail
+          source "$TMP_DIR/status.env"
+          : "${API_URL:?Supabase local não informou API_URL}"
+          : "${ANON_KEY:?Supabase local não informou ANON_KEY}"
+          : "${SERVICE_ROLE_KEY:?Supabase local não informou SERVICE_ROLE_KEY}"
+          PROXY_URL="https://127.0.0.1:5443"
+          cp -R public "$TMP_DIR/public"
+          LOCAL_ORIGIN="$PROXY_URL" LOCAL_ANON="$ANON_KEY" python3 - "$TMP_DIR/public/raf-online.js" <<'PY'
+          import os
+          import re
+          import sys
+          file_path = sys.argv[1]
+          text = open(file_path, encoding="utf-8").read()
+          text = re.sub(r"const ORIGIN='[^']+';", "const ORIGIN=" + repr(os.environ["LOCAL_ORIGIN"]) + ";", text, count=1)
+          text = re.sub(r"const API_KEY='[^']+';", "const API_KEY=" + repr(os.environ["LOCAL_ANON"]) + ";", text, count=1)
+          open(file_path, "w", encoding="utf-8").write(text)
+          PY
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1             -keyout "$TMP_DIR/local.key" -out "$TMP_DIR/local.crt"             -subj "/CN=127.0.0.1"             -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" >/dev/null 2>&1
+          cat > "$TMP_DIR/https_server.py" <<'PY'
+          import http.server
+          import os
+          import ssl
+          import sys
+          import threading
+          directory, cert, key = sys.argv[1:4]
+          os.chdir(directory)
+          server = http.server.ThreadingHTTPServer(("127.0.0.1", 4173), http.server.SimpleHTTPRequestHandler)
+          context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          context.load_cert_chain(cert, key)
+          server.socket = context.wrap_socket(server.socket, server_side=True)
+          server.serve_forever()
+          PY
+          cat > "$TMP_DIR/proxy.py" <<'PY'
+          import http.client
+          import http.server
+          import ssl
+          import sys
+          from urllib.parse import urlsplit
+          UPSTREAM = ("127.0.0.1", 54321)
+          class Proxy(http.server.BaseHTTPRequestHandler):
+              protocol_version = "HTTP/1.1"
+              def do_GET(self): self.forward()
+              def do_POST(self): self.forward()
+              def do_PUT(self): self.forward()
+              def do_PATCH(self): self.forward()
+              def do_DELETE(self): self.forward()
+              def do_OPTIONS(self): self.forward()
+              def do_HEAD(self): self.forward()
+              def forward(self):
+                  length = int(self.headers.get("Content-Length", "0") or "0")
+                  body = self.rfile.read(length) if length else None
+                  headers = {k: v for k, v in self.headers.items()
+                             if k.lower() not in {"host", "content-length", "connection"}}
+                  conn = http.client.HTTPConnection(*UPSTREAM, timeout=30)
+                  try:
+                      conn.request(self.command, self.path, body=body, headers=headers)
+                      response = conn.getresponse()
+                      payload = response.read()
+                      self.send_response(response.status)
+                      for key, value in response.getheaders():
+                          if key.lower() in {"content-length", "transfer-encoding", "connection"}:
+                              continue
+                          self.send_header(key, value)
+                      self.send_header("Content-Length", str(len(payload)))
+                      self.end_headers()
+                      if self.command != "HEAD":
+                          self.wfile.write(payload)
+                  finally:
+                      conn.close()
+          cert, key = sys.argv[1:3]
+          server = http.server.ThreadingHTTPServer(("127.0.0.1", 5443), Proxy)
+          context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          context.load_cert_chain(cert, key)
+          server.socket = context.wrap_socket(server.socket, server_side=True)
+          server.serve_forever()
+          PY
+          python3 "$TMP_DIR/https_server.py" "$TMP_DIR/public" "$TMP_DIR/local.crt" "$TMP_DIR/local.key" > "$TMP_DIR/https.log" 2>&1 &
+          APP_PID=$!
+          python3 "$TMP_DIR/proxy.py" "$TMP_DIR/local.crt" "$TMP_DIR/local.key" > "$TMP_DIR/proxy.log" 2>&1 &
+          PROXY_PID=$!
+          trap 'kill "$APP_PID" "$PROXY_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -k --fail --silent https://127.0.0.1:4173/?area=acesso >/dev/null &&
+               curl -k --fail --silent "$PROXY_URL/auth/v1/settings" >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -k --fail --silent https://127.0.0.1:4173/?area=acesso >/dev/null
+          curl -k --fail --silent "$PROXY_URL/auth/v1/settings" >/dev/null
+          RAF_BASE_URL=https://127.0.0.1:4173             SUPABASE_URL="$PROXY_URL"             SUPABASE_SEED_URL="$API_URL"             SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"             PASSKEY_RESULTS="$GITHUB_WORKSPACE/passkey-https-results.json"             node tests/passkey-https-acceptance.cjs
+
+      - name: Publicar evidência passkey HTTPS
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: passkey-https-results
+          path: passkey-https-results.json
+          if-no-files-found: warn
+
+      - name: Parar Supabase local
+        if: always()
+        run: |
+          set +e
+          if [ -n "${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
+            cd "$TMP_DIR"
+            npx --yes supabase@latest stop --no-backup
+          fi
