@@ -9,6 +9,7 @@ test('passkey permanece opt-in e não remove o login por senha',()=>{
   assert.match(online,/globalThis\.__RAF_PASSKEY_ENABLED===true/);
   assert.match(online,/experimental:\{passkey:true\}/);
   assert.match(online,/auth\.registerPasskey/);
+  assert.match(online,/auth\.setSession/);
   assert.match(online,/auth\.signInWithPasskey/);
   assert.match(online,/type='password'/);
   assert.match(online,/Chave cancelada; use e-mail e senha/);
