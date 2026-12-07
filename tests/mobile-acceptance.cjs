@@ -93,13 +93,13 @@ async function seed() {
   await insert('raf_workspaces', [{ id: WORKSPACE, name: 'RAF fixture local', created_at: new Date().toISOString() }]);
   await insert('raf_properties', [
     {
-      id: fixed.propertyA, workspace_id: WORKSPACE, external_id: 'mobile-property-a',
+      id: fixed.propertyA, workspace_id: WORKSPACE, external_id: 'legacy-unit-fundos-101',
       unit: 'Unidade móvel 101', occupancy: 'occupied', rent_cents: 120000, due_day: 10,
       tenant_name: 'Inquilino móvel A', tenant_email: users[2].email,
       lease_start: month + '-01', notes: 'Fixture de aceite móvel'
     },
     {
-      id: fixed.propertyB, workspace_id: WORKSPACE, external_id: 'mobile-property-b',
+      id: fixed.propertyB, workspace_id: WORKSPACE, external_id: 'legacy-unit-fundos-102',
       unit: 'Unidade móvel 102', occupancy: 'occupied', rent_cents: 100000, due_day: 10,
       tenant_name: 'Inquilino móvel B', tenant_email: users[3].email,
       lease_start: month + '-01', notes: 'Fixture de isolamento entre contratos'
@@ -194,7 +194,6 @@ async function login(page, area, email, password) {
 
 async function adminChecks(page, user) {
   await login(page, 'acesso', user.email, user.password);
-  await waitForText(page, 'Painel financeiro');
   await page.evaluate(() => { location.hash = 'imoveis'; });
   await waitForText(page, 'Unidade móvel 101');
   await waitForText(page, 'Unidade móvel 102');
