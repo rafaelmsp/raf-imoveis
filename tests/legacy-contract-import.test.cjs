@@ -96,4 +96,6 @@ test('leitura remota segue contrato da cobrança e preserva o identificador no l
   assert.match(online,/contractExternalId:c\?\.external_id/);
   assert.doesNotMatch(online,/const contractByProperty=new Map/);
   assert.match(online,/needs_review:plan\.needsReview/);
+  assert.match(online,/payment-issued-date-missing/);
+  assert.match(online,/confirmed_at:confirmedAt/);
 });
