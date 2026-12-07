@@ -160,7 +160,7 @@ async function seed() {
 
 async function waitForText(page, text, timeout = 30000) {
   try {
-    await page.waitForFunction(needle => document.body && document.body.innerText.includes(needle), text, { timeout });
+    await page.waitForFunction(needle => (document.querySelector('main')?.innerText || document.body?.innerText || '').includes(needle), text, { timeout });
   } catch (error) {
     const snapshot = await page.locator('body').innerText().catch(() => '');
     const state = await page.evaluate(() => ({
@@ -205,8 +205,8 @@ async function login(page, area, email, password) {
 async function adminChecks(page, user) {
   await login(page, 'acesso', user.email, user.password);
   await page.evaluate(() => { location.hash = 'imoveis'; });
-  await waitForText(page, 'Unidade móvel 101', 10000);
-  await waitForText(page, 'Unidade móvel 102', 10000);
+  await waitForText(page, 'AP 101 Fundos', 10000);
+  await waitForText(page, 'AP 102 Fundos', 10000);
   await assertNoHorizontalOverflow(page, 'admin');
   await page.evaluate(() => { location.hash = 'inicio'; });
   await waitForText(page, 'Aluguel móvel 101');
