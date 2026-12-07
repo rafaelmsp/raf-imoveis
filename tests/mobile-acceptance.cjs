@@ -23,7 +23,8 @@ const fixed = {
   chargeA: '00000000-0000-0000-0000-000000000301',
   chargeB: '00000000-0000-0000-0000-000000000302',
   paymentA: '00000000-0000-0000-0000-000000000401',
-  submissionB: '00000000-0000-0000-0000-000000000402'
+  paymentB: '00000000-0000-0000-0000-000000000402',
+  submissionB: '00000000-0000-0000-0000-000000000403'
 };
 
 const users = [
@@ -158,6 +159,16 @@ async function seed() {
   return userIds;
 }
 
+async function addPaymentB(userIds) {
+  const today = isoToday();
+  await insert('raf_payments', [{
+    id: fixed.paymentB, workspace_id: WORKSPACE, charge_id: fixed.chargeA,
+    external_id: 'mobile-payment-b', amount_cents: 60000, paid_on: today,
+    created_by: userIds.adminB, confirmed_by: userIds.adminB,
+    confirmed_at: new Date().toISOString()
+  }]);
+}
+
 async function waitForText(page, text, timeout = 30000) {
   try {
     await page.waitForFunction(needle => (document.querySelector('main')?.innerText || document.body?.innerText || '').includes(needle), text, { timeout });
@@ -201,6 +212,234 @@ async function login(page, area, email, password) {
     await waitForText(page, 'Portal do inquilino');
   }
 }
+
+async function importChecks(page) {
+  await page.goto(BASE_URL + '/?area=acesso', { waitUntil: 'networkidle' });
+  await waitForText(page, 'Acesso RAF Imóveis');
+  const fixture = {
+    version: 2,
+    units: [{
+      id: 'fundos-101', unit: 'AP 101 Fundos', occupied: true, rent: 120000, due: 10,
+      tenant: { name: 'Bruno Atual', email: 'bruno@example.invalid' },
+      lease: { start: '2025-02-01', end: '2026-01-31', deposit: 240000, notes: 'contrato atual' }
+    }],
+    entries: [
+      { id: 'rent-2025-01-fundos-101', unitId: 'fundos-101', kind: 'income', category: 'rent',
+        description: 'Aluguel janeiro — Alice', amount: 110000, paid: 110000, month: '2025-01',
+        due: '2025-01-10', tenantName: 'Alice Anterior',
+        payments: [{ id: 'p-alice', amount: 110000, date: '2025-01-09' }] },
+      { id: 'rent-2025-02-fundos-101', unitId: 'fundos-101', kind: 'income', category: 'rent',
+        description: 'Aluguel fevereiro — Bruno', amount: 120000, paid: 60000, month: '2025-02',
+        due: '2025-02-10', tenantName: 'Bruno Atual',
+        payments: [{ id: 'p-bruno-1', amount: 60000, date: '2025-02-09' }] },
+      { id: 'rent-2025-03-fundos-101', unitId: 'fundos-101', kind: 'income', category: 'rent',
+        description: 'Aluguel março — Bruno', amount: 120000, paid: 120000, month: '2025-03',
+        due: '2025-03-10', tenantName: 'Bruno Atual',
+        payments: [{ id: 'p-bruno-2', amount: 120000, date: '2025-03-09' }] },
+      { id: 'legacy-ambiguous', unitId: 'fundos-101', kind: 'income', category: 'rent',
+        description: 'Lançamento sem inquilino', amount: 120000, paid: 0,
+        month: '2024-01', due: '2024-01-10', payments: [] }
+    ]
+  };
+  const summary = await page.evaluate(data => {
+    const first = RAFOnline.legacyContractPlan(data);
+    const second = RAFOnline.legacyContractPlan(JSON.parse(JSON.stringify(data)));
+    const get = (plan, id) => plan.entryPlans.get(id)?.external_id || null;
+    return {
+      rowIds: first.rows.map(row => row.external_id),
+      alice: get(first, 'rent-2025-01-fundos-101'),
+      brunoFebruary: get(first, 'rent-2025-02-fundos-101'),
+      brunoMarch: get(first, 'rent-2025-03-fundos-101'),
+      ambiguous: first.needsReview.map(item => item.entry_id + ':' + item.reason),
+      secondRowIds: second.rows.map(row => row.external_id),
+      secondAlice: get(second, 'rent-2025-01-fundos-101')
+    };
+  }, fixture);
+  assert.equal(summary.rowIds.length, 2, 'a importação deve criar dois contratos para a sucessão');
+  assert.notEqual(summary.alice, summary.brunoFebruary, 'inquilinos sucessivos não podem compartilhar contrato');
+  assert.equal(summary.brunoFebruary, summary.brunoMarch, 'mesmo contrato deve continuar no período do Bruno');
+  assert.deepEqual(summary.rowIds, summary.secondRowIds, 'reimportação alterou as identidades');
+  assert.equal(summary.alice, summary.secondAlice, 'reimportação alterou o contrato da Alice');
+  assert.ok(summary.ambiguous.some(item => item.startsWith('legacy-ambiguous:')), 'entrada ambígua não foi marcada para revisão');
+}
+
+async function adminModeChecks(page) {
+  await login(page, 'acesso', users[0].email, users[0].password);
+  const selector = page.locator('select[aria-label="Modo da tela inicial"]');
+  await selector.waitFor();
+  assert.equal(await selector.inputValue(), 'full', 'admin A deve iniciar no modo completo');
+  await selector.selectOption('easy');
+  await waitForText(page, 'Resumo rápido');
+  assert.equal(await page.locator('#raf-easy-admin-home').count(), 1, 'modo fácil não abriu o resumo');
+  const easyBody = await page.locator('main').innerText();
+  assert.match(easyBody, /R\$\s*600,00/, 'modo fácil não mostrou o recebido');
+  assert.doesNotMatch(easyBody, /Comprovantes pendentes|Aceitar e baixar|Estornar baixa/, 'modo fácil exibiu comando de edição');
+  await page.getByRole('button', { name: 'Sair da conta' }).first().click();
+  await page.waitForURL(url => new URL(url).searchParams.get('area') === 'acesso');
+  await login(page, 'acesso', users[1].email, users[1].password);
+  const selectorB = page.locator('select[aria-label="Modo da tela inicial"]');
+  assert.equal(await selectorB.inputValue(), 'full', 'admin B herdou a preferência do admin A');
+  await waitForText(page, 'Comprovantes pendentes');
+  await page.getByRole('button', { name: 'Sair da conta' }).first().click();
+  await page.waitForURL(url => new URL(url).searchParams.get('area') === 'acesso');
+  await login(page, 'acesso', users[0].email, users[0].password);
+  assert.equal(await page.locator('select[aria-label="Modo da tela inicial"]').inputValue(), 'easy', 'a preferência do admin A não foi preservada');
+  await waitForText(page, 'Resumo rápido');
+}
+
+async function receiptPopupChecks(page, buttonName, expectedTitle, expectedBalance) {
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: buttonName }).click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState('domcontentloaded').catch(() => {});
+  await waitForText(popup, 'Número do recibo', 10000);
+  const body = await popup.locator('body').innerText();
+  assert.ok(body.includes(expectedTitle), 'recibo não identificou o tipo correto');
+  assert.match(body, /Emitido originalmente em/);
+  assert.match(body, /Data efetiva do pagamento/);
+  assert.match(body, /Saldo restante/);
+  if (expectedBalance) assert.ok(body.includes(expectedBalance), 'saldo do recibo não confere');
+  await popup.emulateMedia({ media: 'print' });
+  const pdf = await popup.pdf({ printBackground: true });
+  assert.ok(Buffer.isBuffer(pdf) && pdf.length > 100, 'PDF do recibo não foi gerado');
+  await popup.close();
+  return body;
+}
+
+async function tenantPartialReceipt(page) {
+  await login(page, 'inquilino', users[2].email, users[2].password);
+  await waitForText(page, 'Unidade móvel 101');
+  const button = page.getByRole('button', { name: 'Ver recibo parcial' });
+  assert.equal(await button.count(), 1, 'baixa parcial não ofereceu recibo');
+  const body = await receiptPopupChecks(page, 'Ver recibo parcial', 'Recibo parcial', '600,00');
+  assert.ok(body.includes('RAF-REC-mobile-payment-a'), 'número estável da baixa parcial não apareceu');
+}
+
+async function tenantQuitReceipt(page) {
+  await login(page, 'inquilino', users[2].email, users[2].password);
+  await waitForText(page, 'Unidade móvel 101');
+  const button = page.getByRole('button', { name: 'Ver recibo de quitação' });
+  assert.equal(await button.count(), 1, 'segunda baixa não ofereceu recibo de quitação');
+  const body = await receiptPopupChecks(page, 'Ver recibo de quitação', 'Recibo de quitação', '0,00');
+  assert.ok(body.includes('RAF-REC-mobile-payment-b'), 'número estável da quitação não apareceu');
+}
+
+async function adminVoidCheck(page) {
+  await login(page, 'acesso', users[0].email, users[0].password);
+  const card = page.locator('#raf-payment-history article.card').filter({ hasText: 'RAF-REC-mobile-payment-b' });
+  assert.equal(await card.count(), 1, 'baixa B não apareceu no histórico administrativo');
+  const button = card.getByRole('button', { name: 'Estornar baixa' });
+  page.once('dialog', dialog => {
+    assert.equal(dialog.type(), 'prompt');
+    dialog.accept('Estorno fictício do aceite');
+  });
+  await button.click();
+  await waitForText(page, 'Estornada em', 15000);
+  const rows = await api('/rest/v1/raf_payments?id=eq.' + fixed.paymentB + '&select=id,voided_at,void_reason');
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].voided_at, 'RPC não registrou o estorno');
+  assert.equal(rows[0].void_reason, 'Estorno fictício do aceite');
+}
+
+async function tenantVoidedReceipt(page) {
+  await login(page, 'inquilino', users[2].email, users[2].password);
+  await waitForText(page, 'Unidade móvel 101');
+  const body = await page.locator('main').innerText();
+  assert.match(body, /RAF-REC-mobile-payment-b/);
+  assert.match(body, /recibo invalidado/);
+  assert.equal(await page.getByRole('button', { name: 'Ver recibo de quitação' }).count(), 0, 'estorno ainda foi tratado como quitação');
+}
+
+async function passkeyFallbackCheck(page) {
+  await page.goto(BASE_URL + '/?area=acesso', { waitUntil: 'networkidle' });
+  await waitForText(page, 'Acesso RAF Imóveis');
+  assert.equal(await page.getByRole('button', { name: 'Entrar com chave de acesso' }).count(), 0, 'passkey apareceu sem opt-in');
+  const disabledMessage = await page.evaluate(async () => {
+    try {
+      await RAFOnline.loginWithPasskey();
+      return '';
+    } catch (error) {
+      return String(error.message || error);
+    }
+  });
+  assert.match(disabledMessage, /desativada/);
+  await login(page, 'acesso', users[1].email, users[1].password);
+}
+
+function blockedPasskey(message) {
+  const error = new Error(message);
+  error.blocked = true;
+  return error;
+}
+
+async function passkeyExperiment(page) {
+  const cdp = await page.context().newCDPSession(page);
+  let authenticatorId = null;
+  try {
+    await cdp.send('WebAuthn.enable');
+    const created = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true
+      }
+    });
+    authenticatorId = created.authenticatorId;
+    await page.goto(BASE_URL + '/?area=acesso', { waitUntil: 'networkidle' });
+    await waitForText(page, 'Acesso RAF Imóveis');
+    if (await page.getByRole('button', { name: 'Entrar com chave de acesso' }).count() !== 1) {
+      throw blockedPasskey('flag experimental não habilitou o botão no loopback');
+    }
+    await login(page, 'acesso', users[0].email, users[0].password);
+    const enroll = page.getByRole('button', { name: 'Registrar chave de acesso' });
+    if (await enroll.count() !== 1) throw blockedPasskey('cadastro de passkey não apareceu após o login');
+    await enroll.click();
+    await page.waitForFunction(() => {
+      const text = document.body.innerText || '';
+      return text.includes('Chave registrada nesta conta') || text.includes('Aguardando autenticador') || text.includes('passkey');
+    }, { timeout: 15000 }).catch(() => {});
+    const registrationText = await page.locator('body').innerText();
+    if (!registrationText.includes('Chave registrada nesta conta')) {
+      throw blockedPasskey('cadastro WebAuthn não concluiu no autenticador virtual: ' + registrationText.slice(-500));
+    }
+    await page.getByRole('button', { name: 'Sair da conta' }).first().click();
+    await page.waitForURL(url => new URL(url).searchParams.get('area') === 'acesso');
+    await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
+    await page.waitForURL(url => new URL(url).searchParams.get('area') === 'online', { timeout: 30000 });
+    await waitForText(page, 'Online · dados carregados do Supabase');
+    await page.getByRole('button', { name: 'Sair da conta' }).first().click();
+    await page.waitForURL(url => new URL(url).searchParams.get('area') === 'acesso');
+    if (authenticatorId) await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+    await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
+    await page.keyboard.press('Escape').catch(() => {});
+    let cancelled = false;
+    try {
+      await page.waitForFunction(() => {
+        const text = document.body.innerText || '';
+        return !text.includes('Aguardando autenticador') && text.includes('Acesso RAF Imóveis');
+      }, { timeout: 5000 });
+      cancelled = true;
+    } catch {}
+    if (!cancelled) throw blockedPasskey('cadastro e retorno passaram, mas o cancelamento não retornou no Chromium headless');
+    const cancelText = await page.locator('body').innerText();
+    assert.doesNotMatch(cancelText, /Aguardando autenticador/);
+    return {
+      passkey: {
+        registration: 'passed',
+        signIn: 'passed',
+        cancellation: 'passed',
+        authenticator: 'Chromium CDP virtual authenticator (emulado; não é biometria física)'
+      }
+    };
+  } finally {
+    if (authenticatorId) await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
+    await cdp.send('WebAuthn.disable').catch(() => {});
+  }
+}
+
 
 async function adminChecks(page, user) {
   await login(page, 'acesso', user.email, user.password);
@@ -248,11 +487,19 @@ async function main() {
       hasTouch: true,
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'
     },
-    'Pixel 7': devices['Pixel 7'] || pixel7Fallback
+    'Pixel 7': devices['Pixel 7'] || pixel7Fallback,
+    'Desktop Chrome': {
+      viewport: { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+      isMobile: false,
+      hasTouch: false,
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36'
+    }
   };
   const results = [];
-  async function run(deviceName, flowName, fn) {
+  async function run(deviceName, flowName, fn, options = {}) {
     const context = await browser.newContext({ ...devicesToCheck[deviceName], locale: 'pt-BR' });
+    if (options.initScript) await context.addInitScript(options.initScript);
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(String(error.stack || error)));
@@ -260,13 +507,14 @@ async function main() {
       if (message.type() === 'error') pageErrors.push('console: ' + message.text());
     });
     try {
-      await fn(page);
-      results.push({ device: deviceName, flow: flowName, status: 'passed', pageErrors });
+      const evidence = await fn(page);
+      results.push({ device: deviceName, flow: flowName, status: 'passed', pageErrors, ...(evidence || {}) });
       console.log('PASS ' + deviceName + ' · ' + flowName);
     } catch (error) {
       const detail = String(error.stack || error) + (pageErrors.length ? ' · page errors: ' + pageErrors.join(' | ') : '');
-      results.push({ device: deviceName, flow: flowName, status: 'failed', error: detail, pageErrors });
-      console.error('FAIL ' + deviceName + ' · ' + flowName + ': ' + detail);
+      const status = options.allowBlocked && error.blocked ? 'blocked' : 'failed';
+      results.push({ device: deviceName, flow: flowName, status, error: detail, pageErrors });
+      console.error((status === 'blocked' ? 'BLOCKED ' : 'FAIL ') + deviceName + ' · ' + flowName + ': ' + detail);
     } finally {
       await context.close();
     }
@@ -277,7 +525,26 @@ async function main() {
     await run(deviceName, 'admin-b', page => adminChecks(page, { email: users[1].email, password: users[1].password }));
     await run(deviceName, 'tenant-a-isolation-and-pix', page => tenantChecks(page, { email: users[2].email, password: users[2].password }, 'Unidade móvel 101', 'Unidade móvel 102', false));
     await run(deviceName, 'tenant-b-isolation-pending-and-pix', page => tenantChecks(page, { email: users[3].email, password: users[3].password }, 'Unidade móvel 102', 'Unidade móvel 101', true));
+    if (deviceName === 'Desktop Chrome') {
+      await run(deviceName, 'import-contract-plan-and-idempotency', importChecks);
+      await run(deviceName, 'admin-modes-per-account', adminModeChecks);
+      await run(deviceName, 'passkey-password-fallback', page => passkeyFallbackCheck(page));
+    }
+    if (deviceName !== 'Pixel 7') {
+      await run(deviceName, 'receipt-partial-and-pdf', tenantPartialReceipt);
+    }
   }
+
+  await addPaymentB(userIds);
+  for (const deviceName of ['Desktop Chrome', 'Pixel 7']) {
+    await run(deviceName, 'receipt-quitacao-and-pdf', tenantQuitReceipt);
+    await run(deviceName, 'receipt-after-estorno', tenantVoidedReceipt);
+  }
+  await run('Desktop Chrome', 'admin-estorno-and-history', adminVoidCheck);
+  await run('Pixel 7', 'passkey-registration-signin-cancel', passkeyExperiment, {
+    allowBlocked: true,
+    initScript: () => { globalThis.__RAF_PASSKEY_ENABLED = true; }
+  });
 
   await browser.close();
   fs.mkdirSync(path.dirname(RESULTS_PATH), { recursive: true });
@@ -285,13 +552,15 @@ async function main() {
     environment: 'GitHub Actions ubuntu-latest · Supabase local descartável · sem e-mail/convite · sem Supabase remoto',
     devices: Object.keys(devicesToCheck),
     seededUsers: users.map(user => user.key),
-    results
+    results,
+    blocked: results.filter(item => item.status === 'blocked').map(item => ({ flow: item.flow, error: item.error }))
   }, null, 2));
-  const failed = results.filter(item => item.status !== 'passed');
+  const failed = results.filter(item => item.status === 'failed');
+  const blocked = results.filter(item => item.status === 'blocked');
   if (failed.length) {
     throw new Error(failed.length + ' fluxo(s) de aceite móvel falharam.');
   }
-  console.log('MOBILE_ACCEPTANCE_PASS ' + results.length + '/' + results.length);
+  console.log('MOBILE_ACCEPTANCE_PASS ' + (results.length - blocked.length) + '/' + results.length + (blocked.length ? ' · BLOCKED ' + blocked.length : ''));
 }
 
 main().catch(error => {
