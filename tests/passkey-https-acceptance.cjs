@@ -39,6 +39,7 @@ async function api(requestPath, options = {}) {
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
+  console.log('PASSKEY_HTTPS_API ' + method + ' ' + requestPath + ' HTTP ' + response.status);
   const raw = await response.text();
   let payload = raw;
   try { payload = raw ? JSON.parse(raw) : null; } catch {}
@@ -130,7 +131,9 @@ function blocked(message) {
 }
 
 async function main() {
+  console.log('PASSKEY_HTTPS_SEED_START');
   await seed();
+  console.log('PASSKEY_HTTPS_SEED_DONE');
   const result = {
     environment: 'GitHub Actions · HTTPS local com certificado descartável · Supabase local Docker · uma conta fictícia',
     secureContext: null,
@@ -145,6 +148,9 @@ async function main() {
   try {
     const fallbackContext = await browser.newContext({ ignoreHTTPSErrors: true });
     const fallbackPage = await fallbackContext.newPage();
+    fallbackPage.on('requestfailed', request => console.error('PASSKEY_HTTPS_REQUEST_FAILED ' + request.url() + ' ' + (request.failure()?.errorText || 'unknown')));
+    fallbackPage.on('pageerror', error => console.error('PASSKEY_HTTPS_PAGE_ERROR ' + error.message));
+    console.log('PASSKEY_HTTPS_FALLBACK_START');
     await fallbackPage.goto(BASE_URL + '/?area=acesso', { waitUntil: 'networkidle' });
     result.secureContext = await fallbackPage.evaluate(() => ({
       secure: globalThis.isSecureContext === true,
@@ -155,11 +161,14 @@ async function main() {
     assert.equal(await fallbackPage.getByRole('button', { name: 'Entrar com chave de acesso' }).count(), 0, 'fallback sem opt-in exibiu passkey');
     await loginWithPassword(fallbackPage);
     result.fallback = 'passed';
+    console.log('PASSKEY_HTTPS_FALLBACK_PASS');
     await fallbackContext.close();
 
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     await context.addInitScript(() => { globalThis.__RAF_PASSKEY_ENABLED = true; });
     const page = await context.newPage();
+    page.on('requestfailed', request => console.error('PASSKEY_HTTPS_REQUEST_FAILED ' + request.url() + ' ' + (request.failure()?.errorText || 'unknown')));
+    page.on('pageerror', error => console.error('PASSKEY_HTTPS_PAGE_ERROR ' + error.message));
     const responses = [];
     page.on('response', async response => {
       if (!response.url().includes('/auth/v1/passkeys/')) return;
@@ -187,7 +196,9 @@ async function main() {
       authenticatorId = virtual.authenticatorId;
       await page.goto(BASE_URL + '/?area=acesso', { waitUntil: 'networkidle' });
       assert.equal(await page.getByRole('button', { name: 'Entrar com chave de acesso' }).count(), 1, 'opt-in não exibiu botão HTTPS');
+      console.log('PASSKEY_HTTPS_PASSKEY_LOGIN_START');
       await loginWithPassword(page);
+      console.log('PASSKEY_HTTPS_PASSKEY_LOGIN_PASS');
       const enroll = page.getByRole('button', { name: 'Registrar chave de acesso' });
       assert.equal(await enroll.count(), 1, 'cadastro não apareceu após login');
       await enroll.click();
@@ -233,6 +244,7 @@ async function main() {
       await context.close();
     }
   } catch (error) {
+    console.error('PASSKEY_HTTPS_ERROR ' + String(error.stack || error));
     result.blocked = !!error.blocked;
     result.error = String(error.stack || error);
     if (!error.blocked) process.exitCode = 1;
