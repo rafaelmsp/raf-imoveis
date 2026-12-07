@@ -21,7 +21,7 @@ test('número e data do recibo são estáveis em reimpressões fictícias',()=>{
   const receiptStart=online.indexOf('function receiptNumber');
   const receiptEnd=online.indexOf('function openTenantReceipt',receiptStart);
   const sandbox={module:{exports:{}}};
-  vm.runInNewContext("function asArray(x){return Array.isArray(x)?x:[]}\\n"+online.slice(stableStart,stableEnd)+online.slice(receiptStart,receiptEnd)+"\\nmodule.exports={receiptNumber,receiptIssuedAt,sortedActivePayments};",sandbox);
+  vm.runInNewContext("function asArray(x){return Array.isArray(x)?x:[]}\n"+online.slice(stableStart,stableEnd)+online.slice(receiptStart,receiptEnd)+"\nmodule.exports={receiptNumber,receiptIssuedAt,sortedActivePayments};",sandbox);
   const one={id:'payment-1',external_id:'legacy-payment-entry-1',amount_cents:60000,paid_on:'2025-02-09',created_at:'2025-02-09T12:00:00Z'};
   const two={id:'payment-2',external_id:'legacy-payment-entry-2',amount_cents:60000,paid_on:'2025-02-10',created_at:'2025-02-10T12:00:00Z'};
   assert.equal(sandbox.module.exports.receiptNumber(one),sandbox.module.exports.receiptNumber({...one}));
