@@ -48,9 +48,9 @@ jobs:
         run: |
           set -euo pipefail
           source "$TMP_DIR/status.env"
-          : "\${API_URL:?Supabase local não informou API_URL}"
-          : "\${ANON_KEY:?Supabase local não informou ANON_KEY}"
-          : "\${SERVICE_ROLE_KEY:?Supabase local não informou SERVICE_ROLE_KEY}"
+          : "${API_URL:?Supabase local não informou API_URL}"
+          : "${ANON_KEY:?Supabase local não informou ANON_KEY}"
+          : "${SERVICE_ROLE_KEY:?Supabase local não informou SERVICE_ROLE_KEY}"
           cp -R public "$TMP_DIR/public"
           LOCAL_ORIGIN="$API_URL" LOCAL_ANON="$ANON_KEY" python3 - "$TMP_DIR/public/raf-online.js" <<'PY'
           import os
@@ -90,7 +90,7 @@ jobs:
         if: always()
         run: |
           set +e
-          if [ -n "\${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
+          if [ -n "${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
             cd "$TMP_DIR"
             npx --yes supabase@latest stop --no-backup
           fi
