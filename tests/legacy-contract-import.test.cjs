@@ -65,7 +65,7 @@ test('entradas sem atribuição segura ficam marcadas para revisão',()=>{
   data.entries.push({id:'missing-unit',unitId:'desconhecida',kind:'income',category:'rent',description:'Sem unidade',amount:100,paid:0,month:'2025-04',due:'2025-04-10',payments:[]});
   const plan=api.legacyContractPlan(data);
   assert.equal(plan.entryPlans.get('missing-unit'),null);
-  assert.ok(plan.needsReview.some(x=>x.entry_id==='missing-unit'&&x.reason==='unit-missing'));
+  assert.ok(plan.needsReview.some(x=>x.entry_id==='missing-unit'&&x.reason==='contract-identity-missing'));
 });
 
 test('leitura remota segue contrato da cobrança e preserva o identificador no ledger local',()=>{
