@@ -45,7 +45,11 @@ jobs:
             if [ -n "$PUBLIC_URL" ]; then break; fi
             sleep 1
           done
-          test -n "$PUBLIC_URL"
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "cloudflared não publicou URL; log do túnel:" >&2
+            cat "$TMP_DIR/tunnel.log" >&2 || true
+            exit 1
+          fi
           echo "PUBLIC_URL=$PUBLIC_URL" >> "$GITHUB_ENV"
           RP_ID="$(python3 -c 'from urllib.parse import urlparse; import sys; print(urlparse(sys.argv[1]).hostname)' "$PUBLIC_URL")"
           echo "RP_ID=$RP_ID" >> "$GITHUB_ENV"
