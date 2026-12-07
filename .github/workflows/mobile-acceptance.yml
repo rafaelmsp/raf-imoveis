@@ -2,9 +2,13 @@ name: Aceite móvel local (Supabase descartável)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feat/online-supabase
+      - fix/legacy-contract-import
 
 permissions:
   contents: read
@@ -39,6 +43,15 @@ jobs:
           cp tests/fixtures/local-online-schema.sql "$TMP_DIR/supabase/migrations/00000000000000_local_online.sql"
           cd "$TMP_DIR"
           npx --yes supabase@latest init
+          cat >> "$TMP_DIR/supabase/config.toml" <<'TOML'
+          [auth.passkey]
+          enabled = true
+
+          [auth.webauthn]
+          rp_display_name = "RAF Fixture"
+          rp_id = "127.0.0.1"
+          rp_origins = ["http://127.0.0.1:4173"]
+          TOML
           npx --yes supabase@latest start
           npx --yes supabase@latest db reset --local --yes
           npx --yes supabase@latest status -o env > "$TMP_DIR/status.env"
