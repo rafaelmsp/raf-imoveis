@@ -47,7 +47,7 @@ jobs:
           done
           test -n "$PUBLIC_URL"
           echo "PUBLIC_URL=$PUBLIC_URL" >> "$GITHUB_ENV"
-          RP_ID="$(python3 -c 'from urllib.parse import urlparse; import os; print(urlparse(os.environ["PUBLIC_URL"]).hostname)')"
+          RP_ID="$(python3 -c 'from urllib.parse import urlparse; import sys; print(urlparse(sys.argv[1]).hostname)' "$PUBLIC_URL")"
           echo "RP_ID=$RP_ID" >> "$GITHUB_ENV"
           kill "$BOOTSTRAP_PID" 2>/dev/null || true
           wait "$BOOTSTRAP_PID" 2>/dev/null || true
