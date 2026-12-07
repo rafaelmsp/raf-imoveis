@@ -32,7 +32,7 @@ jobs:
           printf '%s\n' '<!doctype html><title>RAF passkey lab</title><p>Preparando laboratório descartável…</p>' > "$TMP_DIR/bootstrap/index.html"
           python3 -m http.server 4173 --bind 127.0.0.1 --directory "$TMP_DIR/bootstrap" > "$TMP_DIR/bootstrap.log" 2>&1 &
           BOOTSTRAP_PID=$!
-          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:4173 localhost.run > "$TMP_DIR/tunnel.log" 2>&1 &
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:4173 nokey@localhost.run > "$TMP_DIR/tunnel.log" 2>&1 &
           TUNNEL_PID=$!
           echo "TUNNEL_PID=$TUNNEL_PID" >> "$GITHUB_ENV"
           PUBLIC_URL=""
