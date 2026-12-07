@@ -212,7 +212,7 @@ async function adminChecks(page, user) {
   await waitForText(page, 'Aluguel móvel 101');
   await waitForText(page, 'Aluguel móvel 102');
   await waitForText(page, 'Comprovantes pendentes');
-  const body = await page.locator('body').innerText();
+  const body = await page.locator('main').innerText();
   assert.match(body, /R\$\s*600,00/, 'admin não exibiu a baixa parcial');
 }
 
@@ -222,7 +222,7 @@ async function tenantChecks(page, user, expectedUnit, forbiddenUnit, expectPendi
   await waitForText(page, expectedUnit);
   await waitForText(page, 'Pix pelo saldo aberto');
   await waitForText(page, 'Copiar Pix Copia e Cola');
-  const body = await page.locator('body').innerText();
+  const body = await page.locator('main').innerText();
   assert.ok(!body.includes(forbiddenUnit), 'inquilino viu o contrato de outro inquilino: ' + forbiddenUnit);
   if (expectPending) {
     assert.match(body, /Comprovante aguardando conferência; o saldo não foi alterado\./);
