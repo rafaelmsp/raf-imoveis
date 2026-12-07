@@ -221,11 +221,14 @@ async function main() {
         throw blocked('navigator.credentials.create não concluiu no HTTPS; botão=' + JSON.stringify(enrollLabel) + '; respostas=' + JSON.stringify(responses) + '; tela=' + registrationText.slice(-900));
       }
       result.registration = 'passed';
+      console.log('PASSKEY_HTTPS_REGISTRATION_PASS responses=' + responses.length);
       await logout(page);
+      console.log('PASSKEY_HTTPS_SIGNIN_START');
       await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
       await page.waitForURL(url => new URL(url).searchParams.get('area') === 'online', { timeout: 30000 });
       await waitForText(page, 'Online · dados carregados do Supabase');
       result.signIn = 'passed';
+      console.log('PASSKEY_HTTPS_SIGNIN_PASS responses=' + responses.length);
       await logout(page);
       if (authenticatorId) {
         await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
@@ -238,6 +241,7 @@ async function main() {
         return !text.includes('Aguardando autenticador') && text.includes('Acesso RAF Imóveis');
       }, { timeout: 5000 });
       result.cancellation = 'passed';
+      console.log('PASSKEY_HTTPS_CANCELLATION_PASS');
     } finally {
       if (authenticatorId) await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId }).catch(() => {});
       await cdp.send('WebAuthn.disable').catch(() => {});
