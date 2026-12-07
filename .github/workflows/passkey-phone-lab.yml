@@ -37,7 +37,7 @@ jobs:
           echo "TUNNEL_PID=$TUNNEL_PID" >> "$GITHUB_ENV"
           PUBLIC_URL=""
           for attempt in $(seq 1 90); do
-            PUBLIC_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+\.(lhr\.life|lhr\.rocks|localhost\.run)' "$TMP_DIR/tunnel.log" | head -1 || true)"
+            PUBLIC_URL="$(grep -Eo 'https://[A-Za-z0-9-]+\\.(lhr\\.life|lhr\\.rocks)' \"$TMP_DIR/tunnel.log\" | head -1 || true)"
             if [ -n "$PUBLIC_URL" ]; then break; fi
             sleep 1
           done
