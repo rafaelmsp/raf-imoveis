@@ -3,7 +3,7 @@
 O recibo do portal é derivado da baixa confirmada, sem criar uma segunda movimentação:
 
 - número: RAF-REC- mais um identificador determinístico do external_id (ou do UUID) da baixa;
-- data de emissão original: created_at da baixa, com confirmed_at apenas como fallback já registrado; quando os dois não existem, o documento mostra “não registrada”;
+- data de emissão original: confirmed_at da baixa; quando ela não existe, o documento mostra “não registrada” (não usa o created_at de importação como data original);
 - data efetiva: paid_on;
 - valor e saldo após a baixa: calculados pelos pagamentos ativos da cobrança em ordem de data efetiva, criação e UUID;
 - competência, imóvel/unidade, contrato, pagador e recebedor: somente os dados mínimos já disponíveis para o contrato/Pix;
