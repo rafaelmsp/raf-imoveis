@@ -29,9 +29,9 @@ jobs:
           TMP_DIR="$(mktemp -d)"
           echo "TMP_DIR=$TMP_DIR" >> "$GITHUB_ENV"
           mkdir -p "$TMP_DIR/bootstrap"
-          printf '%s\\n' '<!doctype html><title>RAF passkey lab</title><p>Preparando laboratório descartável…</p>' > "$TMP_DIR/bootstrap/index.html"
-          curl --fail --silent --show-error --location --retry 3 \\
-            "https://github.com/cloudflare/cloudflared/releases/download/2025.2.0/cloudflared-linux-amd64" \\
+          printf '%s\n' '<!doctype html><title>RAF passkey lab</title><p>Preparando laboratório descartável…</p>' > "$TMP_DIR/bootstrap/index.html"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/cloudflare/cloudflared/releases/download/2025.2.0/cloudflared-linux-amd64" \
             -o "$TMP_DIR/cloudflared"
           chmod 755 "$TMP_DIR/cloudflared"
           python3 -m http.server 4173 --bind 127.0.0.1 --directory "$TMP_DIR/bootstrap" > "$TMP_DIR/bootstrap.log" 2>&1 &
@@ -41,7 +41,7 @@ jobs:
           echo "TUNNEL_PID=$TUNNEL_PID" >> "$GITHUB_ENV"
           PUBLIC_URL=""
           for attempt in $(seq 1 90); do
-            PUBLIC_URL="$(grep -Eo 'https://[a-z0-9-]+\\.trycloudflare\\.com' "$TMP_DIR/tunnel.log" | head -1 || true)"
+            PUBLIC_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$TMP_DIR/tunnel.log" | head -1 || true)"
             if [ -n "$PUBLIC_URL" ]; then break; fi
             sleep 1
           done
@@ -160,16 +160,16 @@ jobs:
           GATEWAY_PID=$!
           echo "GATEWAY_PID=$GATEWAY_PID" >> "$GITHUB_ENV"
           for attempt in $(seq 1 90); do
-            if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis' && \\
+            if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis' && \
                curl --fail --silent "$PUBLIC_URL/auth/v1/settings" >/dev/null; then
               break
             fi
             sleep 1
           done
           curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis'
-          LOGIN_STATUS="$(curl --fail --silent --output "$TMP_DIR/login.json" --write-out '%{http_code}' \\
-            -X POST "$PUBLIC_URL/auth/v1/token?grant_type=password" \\
-            -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' \\
+          LOGIN_STATUS="$(curl --fail --silent --output "$TMP_DIR/login.json" --write-out '%{http_code}' \
+            -X POST "$PUBLIC_URL/auth/v1/token?grant_type=password" \
+            -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' \
             --data '{"email":"raf-phone-passkey@fixture.invalid","password":"RAF-Phone-Lab-2026!"}')"
           test "$LOGIN_STATUS" = "200"
           node -e 'const fs=require("fs"); const v=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!v.access_token) process.exit(1)' "$TMP_DIR/login.json"
