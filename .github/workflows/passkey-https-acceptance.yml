@@ -73,7 +73,7 @@ jobs:
           text = re.sub(r"const API_KEY='[^']+';", "const API_KEY=" + repr(os.environ["LOCAL_ANON"]) + ";", text, count=1)
           open(file_path, "w", encoding="utf-8").write(text)
           PY
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1             -keyout "$TMP_DIR/local.key" -out "$TMP_DIR/local.crt"             -subj "/CN=localhost"             -addext "subjectAltName=IP:localhost,DNS:localhost" >/dev/null 2>&1
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1             -keyout "$TMP_DIR/local.key" -out "$TMP_DIR/local.crt"             -subj "/CN=localhost"             -addext "subjectAltName=DNS:localhost" >/dev/null 2>&1
           cat > "$TMP_DIR/https_server.py" <<'PY'
           import http.server
           import os
