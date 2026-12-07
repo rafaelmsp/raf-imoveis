@@ -374,6 +374,16 @@ function blockedPasskey(message) {
 }
 
 async function passkeyExperiment(page) {
+  const passkeyResponses = [];
+  page.on('response', async response => {
+    if (!response.url().includes('/auth/v1/passkeys/')) return;
+    const payload = await response.text().catch(() => '');
+    passkeyResponses.push({
+      status: response.status(),
+      url: response.url(),
+      body: payload.slice(0, 400)
+    });
+  });
   const cdp = await page.context().newCDPSession(page);
   let authenticatorId = null;
   try {
@@ -402,9 +412,15 @@ async function passkeyExperiment(page) {
       const text = document.body.innerText || '';
       return text.includes('Chave registrada nesta conta') || text.includes('Aguardando autenticador') || text.includes('passkey');
     }, { timeout: 15000 }).catch(() => {});
+    await new Promise(resolve => setTimeout(resolve, 250));
     const registrationText = await page.locator('body').innerText();
+    const enrollmentButtonText = await enroll.innerText().catch(() => '');
     if (!registrationText.includes('Chave registrada nesta conta')) {
-      throw blockedPasskey('cadastro WebAuthn não concluiu no autenticador virtual: ' + registrationText.slice(-500));
+      throw blockedPasskey(
+        'cadastro WebAuthn não concluiu no autenticador virtual; botão=' +
+        JSON.stringify(enrollmentButtonText) + '; respostas=' +
+        JSON.stringify(passkeyResponses) + '; tela=' + registrationText.slice(-700)
+      );
     }
     await page.getByRole('button', { name: 'Sair da conta' }).first().click();
     await page.waitForURL(url => new URL(url).searchParams.get('area') === 'acesso');
