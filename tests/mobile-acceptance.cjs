@@ -167,7 +167,11 @@ async function waitForText(page, text, timeout = 30000) {
       screen: document.getElementById('screen')?.outerHTML.slice(0, 1200) || null,
       mainHidden: document.querySelector('main')?.hidden || false,
       screenHidden: document.getElementById('screen')?.hidden || false,
-      scripts: Array.from(document.scripts).map(script => script.src.split('/').pop()).slice(-8)
+      scripts: Array.from(document.scripts).map(script => script.src.split('/').pop()).slice(-8),
+      screenText: document.getElementById('screen')?.textContent?.slice(0, 600) || '',
+      mainText: document.querySelector('main')?.innerText?.slice(0, 600) || '',
+      mainStyle: document.querySelector('main') ? (() => { const s = getComputedStyle(document.querySelector('main')); return { display: s.display, visibility: s.visibility, opacity: s.opacity, position: s.position }; })() : null,
+      screenStyle: document.getElementById('screen') ? (() => { const s = getComputedStyle(document.getElementById('screen')); return { display: s.display, visibility: s.visibility, opacity: s.opacity }; })() : null
     })).catch(() => ({}));
     throw new Error(error.message + ' · body: ' + snapshot.slice(0, 800) + ' · state: ' + JSON.stringify(state));
   }
