@@ -11,3 +11,5 @@ aside{background-image:linear-gradient(180deg,#091d34 0%,#091d34 58%,#091d34ba 1
 .login-art{background-color:#091d34;background-image:linear-gradient(90deg,#061a30db,#061a3040),url('./assets/art/login-desktop.webp');background-position:center;background-size:cover}
 @media(max-width:760px){.hero:not(.panel-hero){background-image:linear-gradient(90deg,#061a30eb,#061a3075),url('./assets/art/dashboard-hero.webp')}.hero,.panel-hero{background-position:center,68% center}.login-art{background-image:linear-gradient(180deg,#061a3030,#061a30e6),url('./assets/art/login-mobile.webp')}}
 @media print{.hero,.login-art{background:none!important;text-shadow:none!important}.hero h1,.hero p,.hero small{text-shadow:none}}
+
+.raf-online-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}.raf-online-status select,.raf-online-status button{max-width:100%;white-space:normal}

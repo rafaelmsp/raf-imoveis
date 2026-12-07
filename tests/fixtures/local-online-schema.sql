@@ -304,3 +304,153 @@ create policy raf_audit_admin_read on public.raf_audit_log
   for select to authenticated using (private.is_raf_admin());
 create policy raf_audit_admin_insert on public.raf_audit_log
   for insert to authenticated with check (private.is_raf_admin() and actor_id = auth.uid());
+
+
+-- RPCs abaixo existem apenas no Supabase descartável do aceite. Elas reproduzem
+-- a confirmação administrativa e o estorno usados pela interface, sem tocar no
+-- projeto remoto.
+create or replace function public.review_raf_payment_submission(
+  p_submission_id uuid,
+  p_decision text,
+  p_paid_on date default null,
+  p_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, private, pg_catalog
+as $$
+declare
+  submission_row public.raf_payment_submissions;
+  charge_row public.raf_charges;
+  payment_row public.raf_payments;
+  paid_total integer;
+begin
+  if not private.is_raf_admin() then
+    raise exception 'not authorized';
+  end if;
+
+  select * into submission_row
+    from public.raf_payment_submissions
+   where id = p_submission_id
+   for update;
+
+  if not found then
+    raise exception 'submission not found';
+  end if;
+
+  if p_decision = 'reject' then
+    update public.raf_payment_submissions
+       set status = 'rejected',
+           reviewed_by = auth.uid(),
+           reviewed_at = now(),
+           review_note = nullif(trim(coalesce(p_note, '')), '')
+     where id = submission_row.id;
+    return jsonb_build_object('status', 'rejected', 'submission_id', submission_row.id);
+  end if;
+
+  if p_decision <> 'accept' then
+    raise exception 'invalid decision';
+  end if;
+
+  if p_paid_on is null then
+    raise exception 'paid date required';
+  end if;
+
+  select * into charge_row
+    from public.raf_charges
+   where id = submission_row.charge_id
+   for update;
+
+  if not found then
+    raise exception 'charge not found';
+  end if;
+
+  select coalesce(sum(amount_cents), 0) into paid_total
+    from public.raf_payments
+   where charge_id = charge_row.id
+     and voided_at is null;
+
+  if paid_total + submission_row.amount_cents > charge_row.amount_cents then
+    raise exception 'payment exceeds charge balance';
+  end if;
+
+  select * into payment_row
+    from public.raf_payments
+   where workspace_id = submission_row.workspace_id
+     and external_id = 'submission-' || submission_row.id
+   limit 1;
+
+  if payment_row.id is null then
+    insert into public.raf_payments (
+      workspace_id, charge_id, external_id, amount_cents, paid_on,
+      created_by, confirmed_by, confirmed_at
+    ) values (
+      submission_row.workspace_id, submission_row.charge_id,
+      'submission-' || submission_row.id, submission_row.amount_cents,
+      p_paid_on, auth.uid(), auth.uid(), now()
+    )
+    returning * into payment_row;
+  end if;
+
+  update public.raf_payment_submissions
+     set status = 'accepted',
+         reviewed_by = auth.uid(),
+         reviewed_at = now(),
+         review_note = nullif(trim(coalesce(p_note, '')), '')
+   where id = submission_row.id;
+
+  return jsonb_build_object(
+    'status', 'accepted',
+    'submission_id', submission_row.id,
+    'payment_id', payment_row.id
+  );
+end;
+$$;
+
+create or replace function public.void_raf_payment(
+  p_payment_id uuid,
+  p_reason text
+)
+returns setof public.raf_payments
+language plpgsql
+security definer
+set search_path = public, private, pg_catalog
+as $$
+declare
+  payment_row public.raf_payments;
+begin
+  if not private.is_raf_admin() then
+    raise exception 'not authorized';
+  end if;
+
+  if length(trim(coalesce(p_reason, ''))) < 3 then
+    raise exception 'void reason required';
+  end if;
+
+  select * into payment_row
+    from public.raf_payments
+   where id = p_payment_id
+   for update;
+
+  if not found then
+    raise exception 'payment not found';
+  end if;
+
+  if payment_row.voided_at is not null then
+    raise exception 'payment already voided';
+  end if;
+
+  update public.raf_payments
+     set voided_at = now(),
+         voided_by = auth.uid(),
+         void_reason = trim(p_reason)
+   where id = payment_row.id
+   returning * into payment_row;
+
+  return next payment_row;
+end;
+$$;
+
+grant execute on function public.review_raf_payment_submission(uuid, text, date, text) to authenticated;
+grant execute on function public.void_raf_payment(uuid, text) to authenticated;
