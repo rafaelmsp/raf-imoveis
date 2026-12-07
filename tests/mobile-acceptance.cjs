@@ -69,7 +69,7 @@ async function insert(table, rows) {
 }
 
 function isoToday() {
-  return new Date().toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 }
 
 async function seed() {
