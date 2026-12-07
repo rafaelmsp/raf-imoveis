@@ -68,6 +68,28 @@ test('entradas sem atribuição segura ficam marcadas para revisão',()=>{
   assert.ok(plan.needsReview.some(x=>x.entry_id==='missing-unit'&&x.reason==='contract-identity-missing'));
 });
 
+
+test('mesmo inquilino em unidades diferentes não compartilha contrato',()=>{
+  const api=helpers();
+  const data=fixture();
+  data.units.push({id:'lojas-A',unit:'Loja A',occupied:true,rent:120000,due:10,tenant:{name:'Bruno Atual'},lease:{start:'2025-02-01',end:'2026-01-31',deposit:0,notes:''}});
+  data.entries.push({id:'rent-2025-02-lojas-A',unitId:'lojas-A',kind:'income',category:'rent',description:'Loja A',amount:120000,paid:0,month:'2025-02',due:'2025-02-10',tenantName:'Bruno Atual',payments:[]});
+  const plan=api.legacyContractPlan(data);
+  const first=plan.entryPlans.get('rent-2025-02-fundos-101');
+  const second=plan.entryPlans.get('rent-2025-02-lojas-A');
+  assert.ok(first&&second);
+  assert.notEqual(first.external_id,second.external_id);
+});
+
+test('mesmo nome fora da vigência conhecida não é atribuído por adivinhação',()=>{
+  const api=helpers();
+  const data=fixture();
+  data.entries.push({id:'same-name-old-period',unitId:'fundos-101',kind:'income',category:'rent',description:'Período anterior',amount:120000,paid:0,month:'2024-01',due:'2024-01-10',tenantName:'Bruno Atual',payments:[]});
+  const plan=api.legacyContractPlan(data);
+  assert.equal(plan.entryPlans.get('same-name-old-period'),null);
+  assert.ok(plan.needsReview.some(x=>x.entry_id==='same-name-old-period'&&x.reason==='entry-outside-current-contract-period'));
+});
+
 test('leitura remota segue contrato da cobrança e preserva o identificador no ledger local',()=>{
   assert.match(online,/const contractById=new Map/);
   assert.match(online,/const c=contractById\.get\(ch\.contract_id\)/);
