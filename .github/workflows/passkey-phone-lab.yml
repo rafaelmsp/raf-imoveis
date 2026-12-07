@@ -194,9 +194,22 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=RAF passkey celular::$PUBLIC_URL/?area=acesso"
           echo "Link sem credenciais anexado no artefato raf-passkey-phone-link."
+
+      - name: Disponibilizar link temporário (artefato)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raf-passkey-phone-link
+          path: phone-passkey-link.txt
+          if-no-files-found: error
+
+      - name: Manter túnel ativo para o teste físico
+        if: success()
+        run: |
+          set -euo pipefail
           for remaining in $(seq 1 2700); do
             if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
-              echo "O Quick Tunnel encerrou antes do teste físico." >&2
+              echo "O localhost.run encerrou antes do teste físico." >&2
               exit 1
             fi
             sleep 1
@@ -216,6 +229,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: raf-passkey-phone-link
+          name: raf-passkey-phone-link-final
           path: phone-passkey-link.txt
           if-no-files-found: warn
