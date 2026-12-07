@@ -1,0 +1,218 @@
+name: RAF passkey celular físico · laboratório temporário
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - test/passkey-phone-lab
+
+permissions:
+  contents: read
+
+jobs:
+  phone-lab:
+    name: HTTPS temporário para celular físico
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Baixar a branch de laboratório
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Abrir Quick Tunnel temporário
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          echo "TMP_DIR=$TMP_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$TMP_DIR/bootstrap"
+          printf '%s\\n' '<!doctype html><title>RAF passkey lab</title><p>Preparando laboratório descartável…</p>' > "$TMP_DIR/bootstrap/index.html"
+          curl --fail --silent --show-error --location --retry 3 \\
+            "https://github.com/cloudflare/cloudflared/releases/download/2025.2.0/cloudflared-linux-amd64" \\
+            -o "$TMP_DIR/cloudflared"
+          chmod 755 "$TMP_DIR/cloudflared"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$TMP_DIR/bootstrap" > "$TMP_DIR/bootstrap.log" 2>&1 &
+          BOOTSTRAP_PID=$!
+          "$TMP_DIR/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:4173 > "$TMP_DIR/tunnel.log" 2>&1 &
+          TUNNEL_PID=$!
+          echo "TUNNEL_PID=$TUNNEL_PID" >> "$GITHUB_ENV"
+          PUBLIC_URL=""
+          for attempt in $(seq 1 90); do
+            PUBLIC_URL="$(grep -Eo 'https://[a-z0-9-]+\\.trycloudflare\\.com' "$TMP_DIR/tunnel.log" | head -1 || true)"
+            if [ -n "$PUBLIC_URL" ]; then break; fi
+            sleep 1
+          done
+          test -n "$PUBLIC_URL"
+          echo "PUBLIC_URL=$PUBLIC_URL" >> "$GITHUB_ENV"
+          RP_ID="$(python3 -c 'from urllib.parse import urlparse; import os; print(urlparse(os.environ["PUBLIC_URL"]).hostname)')"
+          echo "RP_ID=$RP_ID" >> "$GITHUB_ENV"
+          kill "$BOOTSTRAP_PID" 2>/dev/null || true
+          wait "$BOOTSTRAP_PID" 2>/dev/null || true
+          {
+            echo "URL temporária: $PUBLIC_URL"
+            echo "Expira quando o job terminar."
+          } > "$GITHUB_WORKSPACE/phone-passkey-link.txt"
+          {
+            echo "### Link temporário para o aceite físico"
+            echo
+            echo "$PUBLIC_URL/?area=acesso"
+            echo
+            echo "O túnel é descartável e só fica ativo enquanto este job estiver em execução."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Iniciar Supabase local com RP do túnel
+        run: |
+          set -euo pipefail
+          mkdir -p "$TMP_DIR/supabase/migrations"
+          cp tests/fixtures/local-online-schema.sql "$TMP_DIR/supabase/migrations/00000000000000_local_online.sql"
+          cd "$TMP_DIR"
+          npx --yes supabase@latest init
+          rm -f "$TMP_DIR/supabase/config.jsonc"
+          cat >> "$TMP_DIR/supabase/config.toml" <<TOML
+          [auth.passkey]
+          enabled = true
+
+          [auth.webauthn]
+          rp_display_name = "RAF passkey celular"
+          rp_id = "${RP_ID}"
+          rp_origins = ["${PUBLIC_URL}"]
+          TOML
+          npx --yes supabase@latest start
+          npx --yes supabase@latest db reset --local --yes
+          npx --yes supabase@latest status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' > "$TMP_DIR/status.env"
+          test "$(wc -l < "$TMP_DIR/status.env")" -eq 3
+
+      - name: Publicar app e semear fixture fictício
+        run: |
+          set -euo pipefail
+          source "$TMP_DIR/status.env"
+          FIXTURE_PASSWORD='RAF-Phone-Lab-2026!'
+          echo "FIXTURE_PASSWORD=$FIXTURE_PASSWORD" >> "$GITHUB_ENV"
+          cp -R public "$TMP_DIR/public"
+          LOCAL_ORIGIN="$PUBLIC_URL" LOCAL_ANON="$ANON_KEY" python3 - "$TMP_DIR/public/raf-online.js" <<'PY'
+          import os
+          import re
+          import sys
+          file_path = sys.argv[1]
+          text = open(file_path, encoding="utf-8").read()
+          text = re.sub(r"const ORIGIN='[^']+';", "const ORIGIN=" + repr(os.environ["LOCAL_ORIGIN"]) + ";", text, count=1)
+          text = re.sub(r"const API_KEY='[^']+';", "const API_KEY=" + repr(os.environ["LOCAL_ANON"]) + ";", text, count=1)
+          open(file_path, "w", encoding="utf-8").write(text)
+          PY
+          node tests/phone-passkey-seed.cjs
+
+      - name: Servir gateway público e validar link
+        run: |
+          set -euo pipefail
+          source "$TMP_DIR/status.env"
+          cat > "$TMP_DIR/gateway.py" <<'PY'
+          import http.client
+          import http.server
+          import os
+          import sys
+          UPSTREAM = ("127.0.0.1", 54321)
+          DIRECTORY = sys.argv[1]
+          API_PREFIXES = ("/auth/", "/rest/", "/storage/", "/functions/", "/graphql/")
+          class Gateway(http.server.SimpleHTTPRequestHandler):
+              protocol_version = "HTTP/1.1"
+              def do_GET(self): self.route()
+              def do_POST(self): self.route()
+              def do_PUT(self): self.route()
+              def do_PATCH(self): self.route()
+              def do_DELETE(self): self.route()
+              def do_OPTIONS(self): self.route()
+              def do_HEAD(self): self.route()
+              def route(self):
+                  if self.path.startswith(API_PREFIXES):
+                      self.proxy()
+                  else:
+                      super().do_GET() if self.command == "GET" else super().do_HEAD()
+              def proxy(self):
+                  length = int(self.headers.get("Content-Length", "0") or "0")
+                  body = self.rfile.read(length) if length else None
+                  headers = {k: v for k, v in self.headers.items()
+                             if k.lower() not in {"host", "content-length", "connection"}}
+                  conn = http.client.HTTPConnection(*UPSTREAM, timeout=30)
+                  try:
+                      conn.request(self.command, self.path, body=body, headers=headers)
+                      response = conn.getresponse()
+                      payload = response.read()
+                      self.send_response(response.status)
+                      for key, value in response.getheaders():
+                          if key.lower() in {"content-length", "transfer-encoding", "connection"}:
+                              continue
+                          self.send_header(key, value)
+                      self.send_header("Content-Length", str(len(payload)))
+                      self.end_headers()
+                      if self.command != "HEAD":
+                          self.wfile.write(payload)
+                  finally:
+                      conn.close()
+              def translate_path(self, path):
+                  os.chdir(DIRECTORY)
+                  return super().translate_path(path)
+          http.server.ThreadingHTTPServer(("127.0.0.1", 4173), Gateway).serve_forever()
+          PY
+          python3 "$TMP_DIR/gateway.py" "$TMP_DIR/public" > "$TMP_DIR/gateway.log" 2>&1 &
+          GATEWAY_PID=$!
+          echo "GATEWAY_PID=$GATEWAY_PID" >> "$GITHUB_ENV"
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis' && \\
+               curl --fail --silent "$PUBLIC_URL/auth/v1/settings" >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis'
+          LOGIN_STATUS="$(curl --fail --silent --output "$TMP_DIR/login.json" --write-out '%{http_code}' \\
+            -X POST "$PUBLIC_URL/auth/v1/token?grant_type=password" \\
+            -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' \\
+            --data '{"email":"raf-phone-passkey@fixture.invalid","password":"RAF-Phone-Lab-2026!"}')"
+          test "$LOGIN_STATUS" = "200"
+          node -e 'const fs=require("fs"); const v=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!v.access_token) process.exit(1)' "$TMP_DIR/login.json"
+          {
+            echo "### Aceite no celular físico"
+            echo
+            echo "**URL:** $PUBLIC_URL/?area=acesso"
+            echo
+            echo "**E-mail fictício:** raf-phone-passkey@fixture.invalid"
+            echo
+            echo "**Senha fictícia:** RAF-Phone-Lab-2026!"
+            echo
+            echo "1. Entre por senha."
+            echo "2. No painel, toque em **Registrar chave de acesso** e conclua a biometria/PIN do celular."
+            echo "3. Saia e toque em **Entrar com chave de acesso**."
+            echo "4. Saia novamente e confirme que o login por senha continua funcionando."
+            echo "5. Inicie a chave e cancele na tela do celular; confirme que o app retorna ao formulário de senha."
+            echo
+            echo "O link, a conta e os dados são fictícios e expiram ao encerrar este job."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=RAF passkey celular::$PUBLIC_URL/?area=acesso"
+          for remaining in $(seq 1 2700); do
+            if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+              echo "O Quick Tunnel encerrou antes do teste físico." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Encerrar laboratório
+        if: always()
+        run: |
+          set +e
+          kill "${GATEWAY_PID:-}" "${TUNNEL_PID:-}" 2>/dev/null || true
+          if [ -n "${TMP_DIR:-}" ] && [ -d "${TMP_DIR}" ]; then
+            cd "${TMP_DIR}"
+            npx --yes supabase@latest stop --no-backup
+          fi
+
+      - name: Guardar instrução sem credenciais
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raf-passkey-phone-link
+          path: phone-passkey-link.txt
+          if-no-files-found: warn
