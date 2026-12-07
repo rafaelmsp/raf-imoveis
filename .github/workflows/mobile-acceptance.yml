@@ -43,6 +43,7 @@ jobs:
           cp tests/fixtures/local-online-schema.sql "$TMP_DIR/supabase/migrations/00000000000000_local_online.sql"
           cd "$TMP_DIR"
           npx --yes supabase@latest init
+          rm -f "$TMP_DIR/supabase/config.jsonc"
           cat >> "$TMP_DIR/supabase/config.toml" <<'TOML'
           [auth.passkey]
           enabled = true
@@ -54,8 +55,8 @@ jobs:
           TOML
           npx --yes supabase@latest start
           npx --yes supabase@latest db reset --local --yes
-          npx --yes supabase@latest status -o env > "$TMP_DIR/status.env"
-          test -s "$TMP_DIR/status.env"
+          npx --yes supabase@latest status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' > "$TMP_DIR/status.env"
+          test "$(wc -l < "$TMP_DIR/status.env")" -eq 3
 
       - name: Executar aceite móvel com quatro contas fictícias
         run: |
