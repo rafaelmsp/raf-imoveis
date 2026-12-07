@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 
 const online=fs.readFileSync('public/raf-online.js','utf8');
+const bootstrap=fs.readFileSync('public/bootstrap.js','utf8');
 
 function api(){
   const start=online.indexOf("const ADMIN_VIEW_PREFIX");
@@ -33,6 +34,6 @@ test('modo fácil é somente consulta e usa o remoto',()=>{
   assert.match(online,/renderEasyAdminHome/);
   assert.match(online,/Dados carregados do RAF online/);
   assert.match(online,/readonly\?['"]Recibos e baixas/);
-  assert.match(online,/if\(adminView!==['"]easy['"]\)await RAFOnline\.renderSubmissionReview/);
+  assert.match(bootstrap,/if\(adminView!==['"]easy['"]\)await RAFOnline\.renderSubmissionReview/);
   assert.match(online,/adminViewSelector\(s\.user_id\)/);
 });
