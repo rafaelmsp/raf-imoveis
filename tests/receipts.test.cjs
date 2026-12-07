@@ -16,7 +16,7 @@ test('recibo usa número determinístico e a emissão original da baixa',()=>{
 });
 
 test('número e data do recibo são estáveis em reimpressões fictícias',()=>{
-  const stableStart=online.indexOf('function stableIdentityToken');
+  const stableStart=online.indexOf('function normalizeIdentity');
   const stableEnd=online.indexOf('function externalUnit',stableStart);
   const receiptStart=online.indexOf('function receiptNumber');
   const receiptEnd=online.indexOf('function openTenantReceipt',receiptStart);
