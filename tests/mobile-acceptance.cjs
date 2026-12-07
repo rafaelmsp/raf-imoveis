@@ -245,13 +245,19 @@ async function main() {
   async function run(deviceName, flowName, fn) {
     const context = await browser.newContext({ ...devicesToCheck[deviceName], locale: 'pt-BR' });
     const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(String(error.stack || error)));
+    page.on('console', message => {
+      if (message.type() === 'error') pageErrors.push('console: ' + message.text());
+    });
     try {
       await fn(page);
-      results.push({ device: deviceName, flow: flowName, status: 'passed' });
+      results.push({ device: deviceName, flow: flowName, status: 'passed', pageErrors });
       console.log('PASS ' + deviceName + ' · ' + flowName);
     } catch (error) {
-      results.push({ device: deviceName, flow: flowName, status: 'failed', error: String(error.stack || error) });
-      console.error('FAIL ' + deviceName + ' · ' + flowName + ': ' + (error.stack || error));
+      const detail = String(error.stack || error) + (pageErrors.length ? ' · page errors: ' + pageErrors.join(' | ') : '');
+      results.push({ device: deviceName, flow: flowName, status: 'failed', error: detail, pageErrors });
+      console.error('FAIL ' + deviceName + ' · ' + flowName + ': ' + detail);
     } finally {
       await context.close();
     }
