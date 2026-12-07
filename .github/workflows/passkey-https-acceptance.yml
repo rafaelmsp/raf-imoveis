@@ -46,8 +46,8 @@ jobs:
 
           [auth.webauthn]
           rp_display_name = "RAF HTTPS Fixture"
-          rp_id = "127.0.0.1"
-          rp_origins = ["https://127.0.0.1:4173"]
+          rp_id = "localhost"
+          rp_origins = ["https://localhost:4173"]
           TOML
           npx --yes supabase@latest start
           npx --yes supabase@latest db reset --local --yes
@@ -61,7 +61,7 @@ jobs:
           : "${API_URL:?Supabase local não informou API_URL}"
           : "${ANON_KEY:?Supabase local não informou ANON_KEY}"
           : "${SERVICE_ROLE_KEY:?Supabase local não informou SERVICE_ROLE_KEY}"
-          PROXY_URL="https://127.0.0.1:5443"
+          PROXY_URL="https://localhost:5443"
           cp -R public "$TMP_DIR/public"
           LOCAL_ORIGIN="$PROXY_URL" LOCAL_ANON="$ANON_KEY" python3 - "$TMP_DIR/public/raf-online.js" <<'PY'
           import os
@@ -73,7 +73,7 @@ jobs:
           text = re.sub(r"const API_KEY='[^']+';", "const API_KEY=" + repr(os.environ["LOCAL_ANON"]) + ";", text, count=1)
           open(file_path, "w", encoding="utf-8").write(text)
           PY
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1             -keyout "$TMP_DIR/local.key" -out "$TMP_DIR/local.crt"             -subj "/CN=127.0.0.1"             -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" >/dev/null 2>&1
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1             -keyout "$TMP_DIR/local.key" -out "$TMP_DIR/local.crt"             -subj "/CN=localhost"             -addext "subjectAltName=IP:localhost,DNS:localhost" >/dev/null 2>&1
           cat > "$TMP_DIR/https_server.py" <<'PY'
           import http.server
           import os
@@ -82,7 +82,7 @@ jobs:
           import threading
           directory, cert, key = sys.argv[1:4]
           os.chdir(directory)
-          server = http.server.ThreadingHTTPServer(("127.0.0.1", 4173), http.server.SimpleHTTPRequestHandler)
+          server = http.server.ThreadingHTTPServer(("localhost", 4173), http.server.SimpleHTTPRequestHandler)
           context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
           context.load_cert_chain(cert, key)
           server.socket = context.wrap_socket(server.socket, server_side=True)
@@ -94,7 +94,7 @@ jobs:
           import ssl
           import sys
           from urllib.parse import urlsplit
-          UPSTREAM = ("127.0.0.1", 54321)
+          UPSTREAM = ("localhost", 54321)
           class Proxy(http.server.BaseHTTPRequestHandler):
               protocol_version = "HTTP/1.1"
               def do_GET(self): self.forward()
@@ -126,7 +126,7 @@ jobs:
                   finally:
                       conn.close()
           cert, key = sys.argv[1:3]
-          server = http.server.ThreadingHTTPServer(("127.0.0.1", 5443), Proxy)
+          server = http.server.ThreadingHTTPServer(("localhost", 5443), Proxy)
           context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
           context.load_cert_chain(cert, key)
           server.socket = context.wrap_socket(server.socket, server_side=True)
@@ -138,20 +138,20 @@ jobs:
           PROXY_PID=$!
           trap 'kill "$APP_PID" "$PROXY_PID" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
-            if curl -k --fail --silent https://127.0.0.1:4173/?area=acesso >/dev/null &&
+            if curl -k --fail --silent https://localhost:4173/?area=acesso >/dev/null &&
                curl -k --fail --silent "$PROXY_URL/auth/v1/settings" >/dev/null; then
               break
             fi
             sleep 1
           done
-          curl -k --fail --silent https://127.0.0.1:4173/?area=acesso >/dev/null
+          curl -k --fail --silent https://localhost:4173/?area=acesso >/dev/null
           curl -k --fail --silent "$PROXY_URL/auth/v1/settings" >/dev/null
           set +e
-          RAF_BASE_URL=https://127.0.0.1:4173 PASSKEY_DIRECT_RESULTS="$GITHUB_WORKSPACE/direct-webauthn-results.json" node tests/passkey-virtual-https-probe.cjs
+          RAF_BASE_URL=https://localhost:4173 PASSKEY_DIRECT_RESULTS="$GITHUB_WORKSPACE/direct-webauthn-results.json" node tests/passkey-virtual-https-probe.cjs
           DIRECT_STATUS=$?
           set -e
           echo "DIRECT_WEBAUTHN_STATUS=$DIRECT_STATUS"
-          RAF_BASE_URL=https://127.0.0.1:4173             SUPABASE_URL="$PROXY_URL"             SUPABASE_SEED_URL="$API_URL"             SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"             PASSKEY_RESULTS="$GITHUB_WORKSPACE/passkey-https-results.json"             node tests/passkey-https-acceptance.cjs
+          RAF_BASE_URL=https://localhost:4173             SUPABASE_URL="$PROXY_URL"             SUPABASE_SEED_URL="$API_URL"             SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"             PASSKEY_RESULTS="$GITHUB_WORKSPACE/passkey-https-results.json"             node tests/passkey-https-acceptance.cjs
 
       - name: Publicar evidência passkey HTTPS
         if: always()
