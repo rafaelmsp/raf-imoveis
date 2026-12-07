@@ -163,7 +163,13 @@ async function waitForText(page, text, timeout = 30000) {
     await page.waitForFunction(needle => document.body && document.body.innerText.includes(needle), text, { timeout });
   } catch (error) {
     const snapshot = await page.locator('body').innerText().catch(() => '');
-    throw new Error(error.message + ' · body: ' + snapshot.slice(0, 800));
+    const state = await page.evaluate(() => ({
+      screen: document.getElementById('screen')?.outerHTML.slice(0, 1200) || null,
+      mainHidden: document.querySelector('main')?.hidden || false,
+      screenHidden: document.getElementById('screen')?.hidden || false,
+      scripts: Array.from(document.scripts).map(script => script.src.split('/').pop()).slice(-8)
+    })).catch(() => ({}));
+    throw new Error(error.message + ' · body: ' + snapshot.slice(0, 800) + ' · state: ' + JSON.stringify(state));
   }
 }
 
