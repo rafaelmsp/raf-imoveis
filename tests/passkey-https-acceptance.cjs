@@ -192,8 +192,15 @@ async function main() {
       assert.equal(await enroll.count(), 1, 'cadastro não apareceu após login');
       await enroll.click();
       await page.waitForFunction(() => {
-        const text = document.body.innerText || '';
-        return text.includes('Chave registrada nesta conta') || (!text.includes('Aguardando autenticador') && text.includes('Online · dados carregados'));
+        const buttons = Array.from(document.querySelectorAll('button'));
+        const passkeyButton = buttons.find(button =>
+          button.textContent.includes('Registrar chave de acesso') ||
+          button.textContent.includes('Aguardando autenticador') ||
+          button.textContent.includes('Chave registrada')
+        );
+        const label = passkeyButton?.textContent || '';
+        return label.includes('Chave registrada nesta conta') ||
+          (label && !label.includes('Aguardando autenticador') && !label.includes('Registrar chave de acesso'));
       }, { timeout: 20000 }).catch(() => {});
       await new Promise(resolve => setTimeout(resolve, 300));
       const registrationText = await page.locator('body').innerText();
