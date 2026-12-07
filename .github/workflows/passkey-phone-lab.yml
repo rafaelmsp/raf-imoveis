@@ -36,7 +36,7 @@ jobs:
           TUNNEL_PID=$!
           echo "TUNNEL_PID=$TUNNEL_PID" >> "$GITHUB_ENV"
           PUBLIC_URL=""
-          for attempt in $(seq 1 90); do
+          for attempt in $(seq 1 180); do
             PUBLIC_URL="$(grep -Eo 'https://[A-Za-z0-9.-]+\.(lhr\.life|lhr\.rocks)' \"$TMP_DIR/tunnel.log\" | head -1 || true)"
             if [ -n "$PUBLIC_URL" ]; then break; fi
             sleep 1
@@ -161,7 +161,7 @@ jobs:
           python3 "$TMP_DIR/gateway.py" "$TMP_DIR/public" > "$TMP_DIR/gateway.log" 2>&1 &
           GATEWAY_PID=$!
           echo "GATEWAY_PID=$GATEWAY_PID" >> "$GITHUB_ENV"
-          for attempt in $(seq 1 90); do
+          for attempt in $(seq 1 180); do
             if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis' && \
                curl --fail --silent "$PUBLIC_URL/auth/v1/settings" >/dev/null; then
               break
@@ -193,6 +193,7 @@ jobs:
             echo "O link, a conta e os dados são fictícios e expiram ao encerrar este job."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=RAF passkey celular::$PUBLIC_URL/?area=acesso"
+          echo "Link sem credenciais anexado no artefato raf-passkey-phone-link."
           for remaining in $(seq 1 2700); do
             if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
               echo "O Quick Tunnel encerrou antes do teste físico." >&2
