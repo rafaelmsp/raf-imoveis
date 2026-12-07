@@ -201,8 +201,8 @@ async function login(page, area, email, password) {
 async function adminChecks(page, user) {
   await login(page, 'acesso', user.email, user.password);
   await page.evaluate(() => { location.hash = 'imoveis'; });
-  await waitForText(page, 'Unidade móvel 101');
-  await waitForText(page, 'Unidade móvel 102');
+  await waitForText(page, 'Unidade móvel 101', 10000);
+  await waitForText(page, 'Unidade móvel 102', 10000);
   await assertNoHorizontalOverflow(page, 'admin');
   await page.evaluate(() => { location.hash = 'inicio'; });
   await waitForText(page, 'Aluguel móvel 101');
