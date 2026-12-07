@@ -159,7 +159,12 @@ async function seed() {
 }
 
 async function waitForText(page, text, timeout = 30000) {
-  await page.waitForFunction(needle => document.body && document.body.innerText.includes(needle), text, { timeout });
+  try {
+    await page.waitForFunction(needle => document.body && document.body.innerText.includes(needle), text, { timeout });
+  } catch (error) {
+    const snapshot = await page.locator('body').innerText().catch(() => '');
+    throw new Error(error.message + ' · body: ' + snapshot.slice(0, 800));
+  }
 }
 
 async function assertNoHorizontalOverflow(page, label) {
