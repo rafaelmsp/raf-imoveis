@@ -1,0 +1,51 @@
+-- RAF Imóveis — vinculação de contas Auth
+-- Execute no SQL Editor do projeto Supabase depois de criar os usuários em Auth.
+-- Substitua os UUIDs abaixo. Nunca use o UUID zero e nunca coloque senhas neste arquivo.
+
+begin;
+
+-- Rafael
+insert into public.raf_memberships(workspace_id, user_id, role, contract_id)
+values (
+  '00000000-0000-0000-0000-000000000001'::uuid,
+  '00000000-0000-0000-0000-000000000000'::uuid, -- UUID do usuário admin 1
+  'admin',
+  null
+)
+on conflict (workspace_id, user_id)
+do update set role = excluded.role, contract_id = null;
+
+-- Segundo administrador
+insert into public.raf_memberships(workspace_id, user_id, role, contract_id)
+values (
+  '00000000-0000-0000-0000-000000000001'::uuid,
+  '00000000-0000-0000-0000-000000000000'::uuid, -- UUID do usuário admin 2
+  'admin',
+  null
+)
+on conflict (workspace_id, user_id)
+do update set role = excluded.role, contract_id = null;
+
+-- Para cada inquilino, use uma instrução como esta depois de criar o contrato:
+-- insert into public.raf_memberships(workspace_id, user_id, role, contract_id)
+-- values (
+--   '00000000-0000-0000-0000-000000000001'::uuid,
+--   'UUID_DO_INQUILINO'::uuid,
+--   'tenant',
+--   'UUID_DO_CONTRATO'::uuid
+-- )
+-- on conflict (workspace_id, user_id)
+-- do update set role = excluded.role, contract_id = excluded.contract_id;
+
+commit;
+
+-- Pré-checagem: deve retornar exatamente os usuários vinculados.
+select
+  m.role,
+  m.user_id,
+  u.email,
+  m.contract_id
+from public.raf_memberships m
+join auth.users u on u.id = m.user_id
+where m.workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+order by m.role, u.email;

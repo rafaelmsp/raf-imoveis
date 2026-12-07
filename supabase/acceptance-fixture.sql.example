@@ -1,0 +1,126 @@
+-- RAF Imóveis — fixture fictícia repetível para aceite
+-- Execute somente em uma cópia/ambiente de teste depois de criar os usuários no Auth.
+-- Substitua todos os UUIDs. Não use senhas neste arquivo e não execute com dados reais.
+
+begin;
+
+-- Barreira de segurança: o script só aceita workspace sem dados fora da fixture.
+do $
+begin
+  if exists (
+    select 1 from public.raf_properties
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and coalesce(external_id, '') not like 'fixture-%'
+  ) then
+    raise exception 'Fixture bloqueada: já existem imóveis fora da fixture neste workspace.';
+  end if;
+  if exists (
+    select 1 from public.raf_contracts
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and coalesce(external_id, '') not like 'fixture-%'
+  ) then
+    raise exception 'Fixture bloqueada: já existem contratos fora da fixture neste workspace.';
+  end if;
+  if exists (
+    select 1 from public.raf_charges
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and coalesce(external_id, '') not like 'fixture-%'
+  ) then
+    raise exception 'Fixture bloqueada: já existem cobranças fora da fixture neste workspace.';
+  end if;
+  if exists (
+    select 1 from public.raf_pix_config
+     where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       and mode = 'real'
+  ) then
+    raise exception 'Fixture bloqueada: já existe Pix real neste workspace.';
+  end if;
+end
+$;
+
+-- UUIDs do Auth: administrador e dois inquilinos fictícios.
+-- Os UUIDs de Auth abaixo estão como zero apenas para marcar placeholders.
+-- Substitua-os pelos usuários criados no Auth antes de executar.
+
+-- Imóveis fictícios.
+insert into public.raf_properties
+  (id, workspace_id, external_id, unit, occupancy, rent_cents, due_day, tenant_name, tenant_email, notes)
+values
+  ('10000000-0000-0000-0000-000000000101'::uuid,
+   '00000000-0000-0000-0000-000000000001'::uuid,
+   'fixture-property-101', 'Unidade teste 101', 'occupied', 120000, 10,
+   'Inquilino teste A', 'tenant-a@example.invalid', 'Fixture de aceite'),
+  ('10000000-0000-0000-0000-000000000102'::uuid,
+   '00000000-0000-0000-0000-000000000001'::uuid,
+   'fixture-property-102', 'Unidade teste 102', 'occupied', 95000, 15,
+   'Inquilino teste B', 'tenant-b@example.invalid', 'Fixture de aceite')
+on conflict (id) do update set
+  external_id = excluded.external_id, unit = excluded.unit, occupancy = excluded.occupancy,
+  rent_cents = excluded.rent_cents, due_day = excluded.due_day,
+  tenant_name = excluded.tenant_name, tenant_email = excluded.tenant_email, notes = excluded.notes;
+
+-- Contratos fictícios: troque os dois UUIDs de tenant_user_id pelos usuários Auth.
+insert into public.raf_contracts
+  (id, workspace_id, property_id, external_id, tenant_user_id, tenant_name, tenant_email, start_date, active, notes)
+values
+  ('20000000-0000-0000-0000-000000000101'::uuid,
+   '00000000-0000-0000-0000-000000000001'::uuid,
+   '10000000-0000-0000-0000-000000000101'::uuid, 'fixture-contract-101',
+   '00000000-0000-0000-0000-000000000000'::uuid, 'Inquilino teste A', 'tenant-a@example.invalid',
+   current_date, true, 'Fixture de aceite'),
+  ('20000000-0000-0000-0000-000000000102'::uuid,
+   '00000000-0000-0000-0000-000000000001'::uuid,
+   '10000000-0000-0000-0000-000000000102'::uuid, 'fixture-contract-102',
+   '00000000-0000-0000-0000-000000000000'::uuid, 'Inquilino teste B', 'tenant-b@example.invalid',
+   current_date, true, 'Fixture de aceite')
+on conflict (id) do update set
+  property_id = excluded.property_id, external_id = excluded.external_id,
+  tenant_user_id = excluded.tenant_user_id, tenant_name = excluded.tenant_name,
+  tenant_email = excluded.tenant_email, start_date = excluded.start_date,
+  active = excluded.active, notes = excluded.notes;
+
+-- Vínculos dos inquilinos: troque os UUIDs pelos mesmos usuários Auth.
+insert into public.raf_memberships (workspace_id, user_id, role, contract_id)
+values
+  ('00000000-0000-0000-0000-000000000001'::uuid, '00000000-0000-0000-0000-000000000000'::uuid, 'tenant', '20000000-0000-0000-0000-000000000101'::uuid),
+  ('00000000-0000-0000-0000-000000000001'::uuid, '00000000-0000-0000-0000-000000000000'::uuid, 'tenant', '20000000-0000-0000-0000-000000000102'::uuid)
+on conflict (workspace_id, user_id) do update set role = excluded.role, contract_id = excluded.contract_id;
+
+-- Cobranças sem baixa: a matriz de aceite fará baixa parcial e quitação.
+insert into public.raf_charges
+  (id, workspace_id, contract_id, property_id, external_id, category, competence, due_date, description, amount_cents)
+values
+  ('30000000-0000-0000-0000-000000000101'::uuid,
+   '00000000-0000-0000-0000-000000000001'::uuid, '20000000-0000-0000-0000-000000000101'::uuid,
+   '10000000-0000-0000-0000-000000000101'::uuid, 'fixture-charge-101-2026-12', 'rent',
+   '2026-12-01'::date, '2026-12-10'::date, 'Aluguel fixture unidade 101', 120000),
+  ('30000000-0000-0000-0000-000000000102'::uuid,
+   '00000000-0000-0000-0000-000000000001'::uuid, '20000000-0000-0000-0000-000000000102'::uuid,
+   '10000000-0000-0000-0000-000000000102'::uuid, 'fixture-charge-102-2026-12', 'rent',
+   '2026-12-01'::date, '2026-12-15'::date, 'Aluguel fixture unidade 102', 95000)
+on conflict (id) do update set
+  contract_id = excluded.contract_id, property_id = excluded.property_id, external_id = excluded.external_id,
+  category = excluded.category, competence = excluded.competence, due_date = excluded.due_date,
+  description = excluded.description, amount_cents = excluded.amount_cents, cancelled_at = null;
+
+-- Pix somente de demonstração para testar QR/Copia e Cola; não é uma chave real.
+insert into public.raf_pix_config
+  (workspace_id, mode, key_type, pix_key, beneficiary_name, city)
+values
+  ('00000000-0000-0000-0000-000000000001'::uuid, 'demo', 'email',
+   'fixture-pix@example.invalid', 'RAF Fixture', 'SAO PAULO')
+on conflict (workspace_id) do update set
+  mode = excluded.mode, key_type = excluded.key_type, pix_key = excluded.pix_key,
+  beneficiary_name = excluded.beneficiary_name, city = excluded.city;
+
+commit;
+
+-- Conferência: deve retornar 2 imóveis, 2 contratos e 2 cobranças fixture.
+select 'properties' as entity, count(*)::int as total
+  from public.raf_properties where external_id like 'fixture-%'
+union all
+select 'contracts', count(*)::int
+  from public.raf_contracts where external_id like 'fixture-%'
+union all
+select 'charges', count(*)::int
+  from public.raf_charges where external_id like 'fixture-%';

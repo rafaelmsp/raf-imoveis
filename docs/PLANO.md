@@ -20,3 +20,7 @@ Azul marinho e laranja, identidade original, desktop com menu lateral, mobile co
 5. Testar permissões, cálculos, isolamento, instalação e sincronização em múltiplos aparelhos.
 
 A prévia usa exclusivamente dados fictícios. Não está pronta para uso financeiro real.
+
+## Estado da branch online
+
+A branch `feat/online-supabase` já contém a fundação Supabase, migrador V36 idempotente, portal autenticado, revisão transacional de comprovantes, estorno auditado, backup/restauração protegidos, recibos parciais/quitação e documentos privados por link assinado. A publicação real continua bloqueada até criar as contas de aceite, executar a fixture em cópia, testar dois administradores e dois inquilinos em dispositivos diferentes e liberar um inquilino piloto.

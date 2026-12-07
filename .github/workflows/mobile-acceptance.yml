@@ -1,0 +1,96 @@
+name: Aceite móvel local (Supabase descartável)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/online-supabase
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-acceptance:
+    name: Fluxos autenticados em iPhone/Pixel
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Baixar a branch de trabalho
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Playwright e Chromium
+        run: |
+          set -euo pipefail
+          npm init -y >/dev/null 2>&1
+          npm install --no-save --no-package-lock playwright@latest >/dev/null
+          npx playwright install --with-deps chromium
+
+      - name: Iniciar Supabase local e aplicar somente o fixture
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          echo "TMP_DIR=$TMP_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$TMP_DIR/supabase/migrations"
+          cp tests/fixtures/local-online-schema.sql "$TMP_DIR/supabase/migrations/00000000000000_local_online.sql"
+          cd "$TMP_DIR"
+          npx --yes supabase@latest init
+          npx --yes supabase@latest start
+          npx --yes supabase@latest db reset --local --yes
+          npx --yes supabase@latest status -o env > "$TMP_DIR/status.env"
+          test -s "$TMP_DIR/status.env"
+
+      - name: Executar aceite móvel com quatro contas fictícias
+        run: |
+          set -euo pipefail
+          source "$TMP_DIR/status.env"
+          : "${API_URL:?Supabase local não informou API_URL}"
+          : "${ANON_KEY:?Supabase local não informou ANON_KEY}"
+          : "${SERVICE_ROLE_KEY:?Supabase local não informou SERVICE_ROLE_KEY}"
+          cp -R public "$TMP_DIR/public"
+          LOCAL_ORIGIN="$API_URL" LOCAL_ANON="$ANON_KEY" python3 - "$TMP_DIR/public/raf-online.js" <<'PY'
+          import os
+          import re
+          import sys
+          file_path = sys.argv[1]
+          text = open(file_path, encoding="utf-8").read()
+          origin = os.environ["LOCAL_ORIGIN"]
+          anon = os.environ["LOCAL_ANON"]
+          text = re.sub(r"const ORIGIN='[^']+';", "const ORIGIN=" + repr(origin) + ";", text, count=1)
+          text = re.sub(r"const API_KEY='[^']+';", "const API_KEY=" + repr(anon) + ";", text, count=1)
+          open(file_path, "w", encoding="utf-8").write(text)
+          PY
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$TMP_DIR/public" > "$TMP_DIR/http.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/?area=acesso >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/?area=acesso >/dev/null
+          RAF_BASE_URL=http://127.0.0.1:4173 \
+            SUPABASE_URL="$API_URL" \
+            SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+            MOBILE_RESULTS="$GITHUB_WORKSPACE/mobile-acceptance-results.json" \
+            node tests/mobile-acceptance.cjs
+
+      - name: Publicar evidência do aceite
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-acceptance-results
+          path: mobile-acceptance-results.json
+          if-no-files-found: warn
+
+      - name: Parar Supabase local
+        if: always()
+        run: |
+          set +e
+          if [ -n "${TMP_DIR:-}" ] && [ -d "$TMP_DIR" ]; then
+            cd "$TMP_DIR"
+            npx --yes supabase@latest stop --no-backup
+          fi

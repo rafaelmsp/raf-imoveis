@@ -1,0 +1,63 @@
+-- RAF Imóveis — conferência somente leitura da fixture de aceite.
+-- Execute no SQL Editor da cópia de teste depois de rodar acceptance-fixture.sql.example.
+-- Os resultados esperados são 2 imóveis, 2 contratos, 2 cobranças, 0 baixas
+-- e uma configuração Pix em modo demo.
+
+select 'properties' as entity, count(*)::int as total
+  from public.raf_properties
+ where external_id like 'fixture-%'
+union all
+select 'contracts', count(*)::int
+  from public.raf_contracts
+ where external_id like 'fixture-%'
+union all
+select 'charges', count(*)::int
+  from public.raf_charges
+ where external_id like 'fixture-%'
+union all
+select 'payments', count(*)::int
+  from public.raf_payments
+ where charge_id in (
+   select id from public.raf_charges where external_id like 'fixture-%'
+ );
+
+-- Saldos por cobrança; confirmed_cents deve ser zero antes da matriz de baixas.
+select
+  c.external_id,
+  c.amount_cents,
+  coalesce(sum(p.amount_cents) filter (where p.voided_at is null), 0)::int as confirmed_cents,
+  (c.amount_cents - coalesce(sum(p.amount_cents) filter (where p.voided_at is null), 0))::int as remaining_cents
+from public.raf_charges c
+left join public.raf_payments p on p.charge_id = c.id
+where c.external_id like 'fixture-%'
+group by c.id, c.external_id, c.amount_cents
+order by c.external_id;
+
+-- Não deve retornar linhas: external_id fixture duplicado.
+select 'property' as entity, external_id, count(*)::int as duplicates
+  from public.raf_properties
+ where external_id like 'fixture-%'
+ group by external_id
+ having count(*) > 1
+union all
+select 'contract', external_id, count(*)::int
+  from public.raf_contracts
+ where external_id like 'fixture-%'
+ group by external_id
+ having count(*) > 1
+union all
+select 'charge', external_id, count(*)::int
+  from public.raf_charges
+ where external_id like 'fixture-%'
+ group by external_id
+ having count(*) > 1;
+
+-- Chave mascarada: mostra somente os quatro últimos caracteres.
+select
+  mode,
+  key_type,
+  repeat('•', greatest(length(pix_key) - 4, 0)) || right(pix_key, 4) as masked_key,
+  beneficiary_name,
+  city
+from public.raf_pix_config
+where workspace_id = '00000000-0000-0000-0000-000000000001'::uuid;
