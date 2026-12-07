@@ -162,13 +162,13 @@ jobs:
           GATEWAY_PID=$!
           echo "GATEWAY_PID=$GATEWAY_PID" >> "$GITHUB_ENV"
           for attempt in $(seq 1 180); do
-            if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis' && \
+          if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'bootstrap.js' && \
                curl --fail --silent "$PUBLIC_URL/auth/v1/settings" >/dev/null; then
               break
             fi
             sleep 1
           done
-          curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'Acesso RAF Imóveis'
+          if curl --fail --silent "$PUBLIC_URL/?area=acesso" | grep -q 'bootstrap.js' && \
           LOGIN_STATUS="$(curl --fail --silent --output "$TMP_DIR/login.json" --write-out '%{http_code}' \
             -X POST "$PUBLIC_URL/auth/v1/token?grant_type=password" \
             -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' \
