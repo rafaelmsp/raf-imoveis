@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const BASE_URL = (process.env.RAF_BASE_URL || 'https://127.0.0.1:4173').replace(/\/+$/, '');
+const BASE_URL = (process.env.RAF_BASE_URL || 'https://localhost:4173').replace(/\/+$/, '');
 const RESULTS_PATH = process.env.PASSKEY_DIRECT_RESULTS || path.join(process.cwd(), 'direct-webauthn-results.json');
 
 (async () => {
@@ -45,7 +45,7 @@ const RESULTS_PATH = process.env.PASSKEY_DIRECT_RESULTS || path.join(process.cwd
         const credential = await navigator.credentials.create({
           publicKey: {
             challenge,
-            rp: { name: 'RAF direct HTTPS probe', id: '127.0.0.1' },
+            rp: { name: 'RAF direct HTTPS probe', id: 'localhost' },
             user: {
               id: userId,
               name: 'direct-webauthn@fixture.invalid',
