@@ -89,6 +89,8 @@ jobs:
         run: |
           set -euo pipefail
           source "$TMP_DIR/status.env"
+          export SUPABASE_SEED_URL="$API_URL"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           FIXTURE_PASSWORD='RAF-Phone-Lab-2026!'
           echo "FIXTURE_PASSWORD=$FIXTURE_PASSWORD" >> "$GITHUB_ENV"
           cp -R public "$TMP_DIR/public"
