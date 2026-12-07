@@ -146,6 +146,11 @@ jobs:
           done
           curl -k --fail --silent https://127.0.0.1:4173/?area=acesso >/dev/null
           curl -k --fail --silent "$PROXY_URL/auth/v1/settings" >/dev/null
+          set +e
+          RAF_BASE_URL=https://127.0.0.1:4173 PASSKEY_DIRECT_RESULTS="$GITHUB_WORKSPACE/direct-webauthn-results.json" node tests/passkey-virtual-https-probe.cjs
+          DIRECT_STATUS=$?
+          set -e
+          echo "DIRECT_WEBAUTHN_STATUS=$DIRECT_STATUS"
           RAF_BASE_URL=https://127.0.0.1:4173             SUPABASE_URL="$PROXY_URL"             SUPABASE_SEED_URL="$API_URL"             SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"             PASSKEY_RESULTS="$GITHUB_WORKSPACE/passkey-https-results.json"             node tests/passkey-https-acceptance.cjs
 
       - name: Publicar evidência passkey HTTPS
@@ -153,7 +158,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: passkey-https-results
-          path: passkey-https-results.json
+          path: |
+            passkey-https-results.json
+            direct-webauthn-results.json
           if-no-files-found: warn
 
       - name: Parar Supabase local
