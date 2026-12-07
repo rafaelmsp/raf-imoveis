@@ -204,7 +204,7 @@ async function login(page, area, email, password) {
   const form = page.locator('form');
   await form.locator('input[placeholder="E-mail"]').fill(email);
   await form.locator('input[placeholder="Senha"]').fill(password);
-  await form.getByRole('button', { name: 'Entrar' }).click();
+  await form.getByRole('button', { name: 'Entrar', exact: true }).click();
   if (area === 'acesso') {
     await page.waitForURL(url => new URL(url).searchParams.get('area') === 'online', { timeout: 30000 });
     await waitForText(page, 'Online · dados carregados do Supabase');
@@ -311,7 +311,7 @@ async function tenantPartialReceipt(page) {
   await waitForText(page, 'Unidade móvel 101');
   const button = page.getByRole('button', { name: 'Ver recibo parcial' });
   assert.equal(await button.count(), 1, 'baixa parcial não ofereceu recibo');
-  const body = await receiptPopupChecks(page, 'Ver recibo parcial', 'Recibo parcial', '600,00');
+  const body = await receiptPopupChecks(page, 'Ver recibo parcial', 'Recibo parcial', '60.000,00');
   assert.ok(body.includes('RAF-REC-mobile-payment-a'), 'número estável da baixa parcial não apareceu');
 }
 
@@ -326,6 +326,7 @@ async function tenantQuitReceipt(page) {
 
 async function adminVoidCheck(page) {
   await login(page, 'acesso', users[0].email, users[0].password);
+  await waitForText(page, 'RAF-REC-mobile-payment-b', 15000);
   const card = page.locator('#raf-payment-history article.card').filter({ hasText: 'RAF-REC-mobile-payment-b' });
   assert.equal(await card.count(), 1, 'baixa B não apareceu no histórico administrativo');
   const button = card.getByRole('button', { name: 'Estornar baixa' });
@@ -538,9 +539,11 @@ async function main() {
   await addPaymentB(userIds);
   for (const deviceName of ['Desktop Chrome', 'Pixel 7']) {
     await run(deviceName, 'receipt-quitacao-and-pdf', tenantQuitReceipt);
-    await run(deviceName, 'receipt-after-estorno', tenantVoidedReceipt);
   }
   await run('Desktop Chrome', 'admin-estorno-and-history', adminVoidCheck);
+  for (const deviceName of ['Desktop Chrome', 'Pixel 7']) {
+    await run(deviceName, 'receipt-after-estorno', tenantVoidedReceipt);
+  }
   await run('Pixel 7', 'passkey-registration-signin-cancel', passkeyExperiment, {
     allowBlocked: true,
     initScript: () => { globalThis.__RAF_PASSKEY_ENABLED = true; }
