@@ -25,7 +25,7 @@ function entry(e,isRent=false){
  h.append(info,n('span','raf48-badge '+tone(e),label(e)));a.append(h,n('strong','raf48-value',fmt(e.amount)),n('p','','Vencimento: '+date(e.due)));
  if(e.paid>0){a.append(n('p','raf50-received','Pago: '+fmt(e.paid)));const p=Array.isArray(e.payments)?e.payments:[];for(const x of p)if(validDate(x.date)&&Number.isSafeInteger(x.amount))a.append(n('p','muted','Pagamento em '+date(x.date)+' · '+fmt(x.amount)))}
  if(open(e)>0)a.append(n('p','raf48-open', (e.kind==='income'?'Falta receber: ':'Falta pagar: ')+fmt(open(e))));
- if(e.receipt&&validAttachment(e.receipt))a.append(btn('Ver comprovante',()=>viewAttachment(e.receipt)));
+ if(e.receipt&&validAttachment(e.receipt)&&!rafOnlineMemory())a.append(btn('Ver comprovante',()=>viewAttachment(e.receipt)));
  if(isRent&&e.rentReceipt){a.append(n('p','muted','Recibo emitido em '+date(e.rentReceipt.issuedOn)))}
  return a
 }
@@ -56,12 +56,14 @@ function render(){
 function shift(x){const [y,m]=month.split('-').map(Number);month=new Date(Date.UTC(y,m-1+x,1)).toISOString().slice(0,7);render()}
 document.body.classList.add('raf48-read');
 document.querySelector('aside>small').textContent='Consulta dos registros';
-const h=document.querySelector('header'),a=h.querySelector('.raf42-account');if(a){a.textContent='Área do Rafael';a.href='./#inicio'}
+const h=document.querySelector('header'),a=h.querySelector('.raf42-account');if(a){a.textContent='Área do Rafael';a.href=rafOnlineMemory()?'?area=online':'./#inicio'}
 const t=document.getElementById('theme');if(localStorage.getItem('theme')==='dark')document.body.classList.add('dark');t.onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('theme',document.body.classList.contains('dark')?'dark':'light')};t.replaceChildren(icon('moon'));
-document.querySelector('.notice').textContent='Somente consulta neste aparelho. Sem atualização entre celulares por enquanto.';
+document.querySelector('.notice').textContent=rafOnlineMemory()?'Consulta online · dados compartilhados.':'Consulta dos dados deste aparelho. Entre online para ver os dados compartilhados.';if(!rafOnlineMemory()){const a=n('a','raf42-account','Entrar online');a.href='?area=acesso';document.querySelector('.notice').append(' ',a)}
 for(const a of document.querySelectorAll('.brand'))a.href='?area=consulta';
-window.addEventListener('storage',e=>{if(e.key===RENT_STORAGE||e.key===null){read();render()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){read();render()}});
+async function refresh(){if(rafOnlineMemory()){try{RAFOnline.writeLocalRemote(await RAFOnline.readRemote());document.querySelector('.notice').textContent='Consulta online · atualizada às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}catch(err){document.querySelector('.notice').textContent='Não foi possível atualizar online. Última consulta nesta tela; entre novamente para atualizar.';return}}read();render()}
+window.addEventListener('storage',e=>{if(e.key===RENT_STORAGE||e.key===null){if(!rafOnlineMemory())void refresh()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()});
+if(rafOnlineMemory()){const b=btn('Atualizar dados',()=>void refresh());document.querySelector('.notice').after(b);setInterval(()=>{if(!document.hidden)void refresh()},60000)}
 read();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
