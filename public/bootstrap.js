@@ -13,7 +13,7 @@
  const header=document.querySelector('header');
  const access=link('Minha conta','?area=acesso','raf42-account');header.insertBefore(access,document.getElementById('theme'));
  if(!publicArea&&mode!=='consulta'&&!onlineMode&&!accessMode&&!pixMode&&!accountMode&&!enrollmentMode){const view=link('Consulta fácil','?area=consulta','raf42-account raf48-entry');header.insertBefore(view,access);access.textContent='Acesso online';}
- if(mode==='consulta'){try{await add('./raf-online.js?v=55');const session=await RAFOnline.currentSession();if(session){const account=await RAFOnline.admin();globalThis.__rafProfile=account.profile;const remote=await RAFOnline.readRemote();globalThis.__rafOnlineMode=true;RAFOnline.writeLocalRemote(remote)}for(const path of ['./attachments.js?v=36','./rent-storage.js?v=54','./properties.js?v=54','./consulta.js?v=54'])await add(path)}catch(err){root.replaceChildren(el('p','notice','Não foi possível abrir a consulta online: '+err.message),link('Entrar online','?area=acesso','raf42-account'),link('Voltar aos dados locais','./#inicio','raf42-account'))}return}
+ if(mode==='consulta'){try{await add('./raf-online.js?v=56');const session=await RAFOnline.currentSession();if(session){const account=await RAFOnline.admin();globalThis.__rafProfile=account.profile;const remote=await RAFOnline.readRemote();globalThis.__rafOnlineMode=true;RAFOnline.writeLocalRemote(remote)}for(const path of ['./attachments.js?v=36','./rent-storage.js?v=54','./properties.js?v=54','./consulta.js?v=54'])await add(path)}catch(err){root.replaceChildren(el('p','notice','Não foi possível abrir a consulta online: '+err.message),link('Entrar online','?area=acesso','raf42-account'),link('Voltar aos dados locais','./#inicio','raf42-account'))}return}
  if(accessMode||onlineMode||pixMode||accountMode||enrollmentMode){
   document.body.classList.add('raf42-public');
   document.querySelector('aside').hidden=true;document.querySelector('#mobile').hidden=true;
@@ -21,7 +21,7 @@
   access.hidden=true;document.querySelector('#pageTitle').textContent='RAF Imóveis online';
   for(const a of document.querySelectorAll('.brand'))a.href='?area=acesso';
   const theme=document.getElementById('theme');theme.onclick=()=>{document.body.classList.toggle('dark')};
-  try{await add('./raf-online.js?v=55')}catch(error){root.textContent=error.message;return}
+  try{await add('./raf-online.js?v=56')}catch(error){root.textContent=error.message;return}
   if(accessMode){RAFOnline.renderAccess(root);return}
   if(enrollmentMode){RAFOnline.renderEnrollment(root);return}
   if(accountMode){try{await RAFOnline.prepareAccount(root)}catch(err){root.replaceChildren(el('p','notice',err.message),link('Entrar novamente','?area=acesso','raf42-account'))}return}
@@ -45,7 +45,7 @@
   const theme=document.getElementById('theme');theme.onclick=()=>{document.body.classList.toggle('dark')};
   for(const a of document.querySelectorAll('.brand'))a.href='?area=acesso';
   try{
-   await add('./raf-online.js?v=55');
+   await add('./raf-online.js?v=56');
    await add('./vendor/qrcode-generator-1.4.4.js');
    await add('./pix-core.js?v=25');
    const ready=await RAFOnline.prepareTenant(root);
