@@ -24,6 +24,7 @@ function entry(e,isRent=false){
  info.append(n('h3','',isRent?(initialProperties().find(u=>u.id===e.unitId)?.unit||e.description):e.description),n('span','muted',isRent?(e.tenantName||'Inquilino não informado')+' · '+monthName(e.month):e.kind==='expense'?'Despesa':'Receita'));
  h.append(info,n('span','raf48-badge '+tone(e),label(e)));a.append(h,n('strong','raf48-value',fmt(e.amount)),n('p','','Vencimento: '+date(e.due)));
  if(e.paid>0){a.append(n('p','raf50-received','Pago: '+fmt(e.paid)));const p=Array.isArray(e.payments)?e.payments:[];for(const x of p)if(validDate(x.date)&&Number.isSafeInteger(x.amount))a.append(n('p','muted','Pagamento em '+date(x.date)+' · '+fmt(x.amount)))}
+ if(e.chargeParts){const p=e.chargeParts;for(const [title,value] of [['Aluguel',p.rent],['IPTU',p.iptu],['Água',p.water],['Multa por atraso',p.fine]])a.append(n('p','muted',title+': '+fmt(value)));const diff=(e.payments||[]).reduce((total,x)=>total+Math.max(0,(x.grossReceived||x.amount)-x.amount),0);if(diff)a.append(n('p','raf48-open','Valor a conferir: '+fmt(diff)))}
  if(open(e)>0)a.append(n('p','raf48-open', (e.kind==='income'?'Falta receber: ':'Falta pagar: ')+fmt(open(e))));
  if(e.receipt&&validAttachment(e.receipt)&&!rafOnlineMemory())a.append(btn('Ver comprovante',()=>viewAttachment(e.receipt)));
  if(isRent&&e.rentReceipt){a.append(n('p','muted','Recibo emitido em '+date(e.rentReceipt.issuedOn)))}
