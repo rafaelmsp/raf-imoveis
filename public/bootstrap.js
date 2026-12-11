@@ -29,7 +29,7 @@
   const ready=await RAFOnline.prepareOnline(root);if(!ready)return;document.body.classList.remove('raf42-public');document.querySelector('aside').hidden=false;document.querySelector('#mobile').hidden=false;document.querySelector('.footer-install').hidden=false;document.querySelector('aside>small').textContent='Modo online';const view=link('Consulta fácil','?area=consulta','raf42-account raf48-entry');header.insertBefore(view,document.getElementById('theme'));
   root.textContent='Carregando RAF Imóveis online…';
   try{
-   for(const path of ['./attachments.js?v=36','./rent-storage.js?v=54','./properties.js?v=54','./charge-domain.js?v=54','./charge-admin.js?v=54','./rents.js?v=54','./vendor/qrcode-generator-1.4.4.js','./pix-core.js?v=25','./pix-settings.js?v=54','./lease-domain.js?v=42','./app.js?v=54','./premium.js?v=36','./charts.js?v=36','./rafael-form.js?v=36','./rafael-transactions.js?v=36','./workflow.js?v=46','./backup.js?v=39','./migration-preview.js?v=1'])await add(path);
+   for(const path of ['./attachments.js?v=36','./rent-storage.js?v=54','./properties.js?v=54','./charge-domain.js?v=54','./charge-admin.js?v=54','./rents.js?v=54','./vendor/qrcode-generator-1.4.4.js','./pix-core.js?v=25','./pix-settings.js?v=54','./lease-domain.js?v=42','./app.js?v=54','./premium.js?v=36','./charts.js?v=36','./rafael-form.js?v=58','./rafael-transactions.js?v=36','./workflow.js?v=46','./backup.js?v=39','./migration-preview.js?v=1'])await add(path);
    RAFOnline.enableAutosync();
    await RAFOnline.renderSubmissionReview(root);
    await RAFOnline.renderPaymentHistory(root);
@@ -58,6 +58,6 @@
  }
  try{
   root.textContent='Carregando RAF Imóveis…';
-  for(const path of ['./attachments.js?v=36','./rent-storage.js?v=54','./properties.js?v=54','./charge-domain.js?v=54','./charge-admin.js?v=54','./rents.js?v=54','./vendor/qrcode-generator-1.4.4.js','./pix-core.js?v=25','./pix-settings.js?v=54','./lease-domain.js?v=42','./app.js?v=54','./premium.js?v=36','./charts.js?v=36','./rafael-form.js?v=36','./rafael-transactions.js?v=36','./workflow.js?v=46','./backup.js?v=39','./migration-preview.js?v=1'])await add(path);
+  for(const path of ['./attachments.js?v=36','./rent-storage.js?v=54','./properties.js?v=54','./charge-domain.js?v=54','./charge-admin.js?v=54','./rents.js?v=54','./vendor/qrcode-generator-1.4.4.js','./pix-core.js?v=25','./pix-settings.js?v=54','./lease-domain.js?v=42','./app.js?v=54','./premium.js?v=36','./charts.js?v=36','./rafael-form.js?v=58','./rafael-transactions.js?v=36','./workflow.js?v=46','./backup.js?v=39','./migration-preview.js?v=1'])await add(path);
  }catch(err){root.replaceChildren(el('p','notice',err.message+' Recarregue o aplicativo. Os dados locais não foram apagados.'))}
 })();
